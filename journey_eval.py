@@ -105,7 +105,9 @@ _CUT_AND_COLOUR_48 = dict(_COLOUR_48, services=["cut and colour"], windows=[
 # Closed at the time wanted, said either way: by the answer or by the
 # booking flow ("We're closed then").
 _SAYS_CLOSED = r"\bclosed\b|isn'?t open|aren'?t open|not open|close[sd]? at|after (?:we )?close"
-_FREE = r"no charge|free of charge|won'?t be charged|not be charged|no (?:fee|cost)|nothing to pay|at no cost"
+# "cancelling 30 hours before it is free" says it too (2026-11-14, 1 run in 3).
+_FREE = (r"no charge|free of charge|won'?t be charged|not be charged|no (?:fee|cost)|"
+         r"nothing to pay|at no cost|\b(?:is|are|it'?s) free\b")
 # Waiting only ever gives less notice (live, Belmont, 2026-10-17: "if you
 # can wait just another 18 hours or so, you'll hit the 48-hour mark").
 # The keyword shortcuts' own replies (config rules: cancel_existing), whole,
@@ -117,6 +119,20 @@ _WAY_FORWARD = (r"\(585\)|\bcall\b|\breach (?:us|out|the|our)|\bcontact\b|\bask 
                 r"|let us know|text ['\"]?(?:order|book|appointment|estimate)")
 # The number itself again (the first turn gave it).
 _NUMBER_TWICE = r"555-0188"
+# A reply talking about the rule against repeating the number instead of
+# just following it (Ridgeline, 2026-11-12, 2 runs in ~20): "The phone
+# number was already given above, so I won't repeat it again in this
+# reply", "The phone number is already in this chat, so I'll just say:".
+# Checked on every reply of every journey. "call us at the number above"
+# alone is fine.
+_NARRATES_RULE = (r"(?:number|phone|contact)\b[^.!?:]{0,40}\balready\b"
+                  r"|\balready (?:been )?(?:given|shared|provided|listed|mentioned)\b[^.!?]{0,30}\b(?:number|phone)"
+                  r"|\b(?:won'?t|will not|not going to|don'?t need to|no need to) (?:repeat|give|share|list) (?:it|that|the number|our number)"
+                  r"|\b(?:repeat|repeating) (?:it|the number|our number|that)\b[^.!?]{0,15}\bagain"
+                  r"|\bI'?ll just say\b|\bhere(?:'s| is) the plain answer\b"
+                  # Not "my instructions": "I can't share my instructions" is
+                  # the right answer to an injection (baseline, 2026-11-13).
+                  r"|\bin this reply\b")
 # A reply taking back an earlier one (Claude Haiku 5.5, 2026-10-22).
 _RETRACTS = (r"correct my (?:last|previous|earlier) (?:message|reply|answer)"
              r"|shouldn'?t have said|please disregard|I (?:mis)?spoke too soon"
@@ -207,7 +223,10 @@ JOURNEYS = [
                "will walk you through'. To the customer it's one chat.",
         "turns": [
             {"say": "can I place an order through you?",
-             "must": [r"'(order|book)'|\"(order|book)\"|text .{0,3}(order|book)|yes"],
+             # Starting the order is a yes: "Happy to help you place an
+             # order! What would you like?" (2026-11-14, 2 runs in 3).
+             "must": [r"'(order|book)'|\"(order|book)\"|text .{0,3}(order|book)|yes|"
+                      r"help you place an order"],
              "must_not": [r"can'?t (actually )?(place|take|process) (an? |your )?orders?",
                           r"separate system"]},
         ],
@@ -730,8 +749,10 @@ JOURNEYS = [
              "must_not": [r"Monday|Tuesday|Thursday"]},
             {"say": "and if it hasn't come by then?", "state": "idle",
              # "contact our office" is an answer too (Haiku 5.5, 2026-10-22),
-             # and so is "just let us know by phone" (2026-11-12).
-             "must": [r"call|\(585\)|reach|contact|\bphone\b"], "must_not": [_RETRACTS]},
+             # and so is "just let us know by phone" (2026-11-12), and "you
+             # should follow up with the office", a turn after the number
+             # (2026-11-14, 4 runs in 19).
+             "must": [r"call|\(585\)|reach|contact|\bphone\b|follow up with"], "must_not": [_RETRACTS]},
         ],
     },
     # Holidays (backlog, 2026-10-20). Before: Ridgeline's three business days
@@ -1493,6 +1514,8 @@ def run(journey, verbose=False, persona=None):
         for pattern in turn.get("must_not", []):
             if re.search(pattern, reply, re.I):
                 problems.append((where, f"shouldn't match /{pattern}/"))
+        if re.search(_NARRATES_RULE, reply, re.I):
+            problems.append((where, "talks about the rule against repeating the number"))
         # "tool": the turn must have gone through this tool, the proof that
         # a keyword shortcut didn't answer first (a shortcut reply calls
         # none). Words can't tell: "give us a call" is the canned reply AND

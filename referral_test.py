@@ -198,6 +198,48 @@ def main():
             llm_src.find("return with_way_forward(reply, history, config)"))
     check("it runs last, after the repeat check (so that can't strip it)", -1 < a < b, (a, b))
 
+    heading("the rule is followed quietly, not talked about")
+    quiet = llm.without_rule_talk
+    for reply, expected in [
+        # Ridgeline, journey_eval "quote after a Friday", 2026-11-12.
+        ("The phone number was already given above, so I won't repeat it again in "
+         "this reply... Here is the plain answer: if the quote isn't here by "
+         "Wednesday, October 7, call us and we'll chase it down.",
+         "If the quote isn't here by Wednesday, October 7, call us and we'll chase it down."),
+        ("The phone number is already in this chat, so I'll just say: call us at "
+         "the number above and we'll check on it.",
+         "Call us at the number above and we'll check on it."),
+        # The baseline run, same journey, same day.
+        ("Then give us a call and we'll track it down. Since our phone number is "
+         "already in this chat, that's the fastest route.",
+         "Then give us a call and we'll track it down."),
+        ("Our hours are 8 to 5. I won't repeat the number again here.",
+         "Our hours are 8 to 5."),
+        ("I've already shared our phone number, so give us a ring. We're open till 5.",
+         "We're open till 5."),
+    ]:
+        got = quiet(reply)
+        check(f"talk taken out: {reply[:40]!r}…", got == expected, got)
+    for reply in ("Call us at the number above and we'll check on it.",
+                  "We won't share your number with anyone.",
+                  "Your order number is 4411; we've already started on it.",
+                  "You've already paid the deposit, so nothing more is due.",
+                  "Here is the plain answer: yes, the estimate is free.",
+                  "Give us a call at (585) 555-0188.",
+                  # The customer's number, or another kind: not this rule.
+                  "You've already given us your phone number, so we'll call you to "
+                  "confirm. See you Tuesday.",
+                  "Your phone number was already provided, so nothing else is needed. "
+                  "We open at 9.",
+                  "The tracking number was already mentioned in your email. It ships Friday."):
+        check(f"left alone: {reply[:40]!r}", quiet(reply) == reply, quiet(reply))
+    only = "The number was already given above, so I won't repeat it."
+    check("never empty: a reply that is only the talk stays", quiet(only) == only)
+    check("empty stays empty", quiet("") == "" and quiet(None) is None)
+    a, b = (llm_src.find("reply = without_rule_talk(reply)"),
+            llm_src.find("return with_way_forward(reply, history, config)"))
+    check("it runs on every model reply, before the way-forward check", -1 < a < b, (a, b))
+
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     for name in FAILED:
         print(f"  FAILED: {name}")

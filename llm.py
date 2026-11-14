@@ -1002,6 +1002,66 @@ def without_repeated_number(reply, history, message, config):
     return text
 
 
+# A sentence about the rule against repeating the number, not about the
+# customer's question: "The phone number was already given above, so I won't
+# repeat it again in this reply", "The phone number is already in this chat,
+# so I'll just say: …" (Ridgeline, journey_eval, 2026-11-12, 2 runs in ~20).
+_NUMBER_WORDS = r"(?:(?:phone |contact )?number|phone|contact details)"
+_RULE_TALK = re.compile(
+    _NUMBER_WORDS + r"\b[^.!?:]{0,30}\b(?:was |is |has been |were )?already "
+    r"(?:been )?(?:given|shared|provided|listed|mentioned|above|up there|"
+    r"in (?:this|the|our) (?:chat|conversation|thread|messages?))"
+    r"|\balready (?:given|shared|provided|sent|listed|mentioned)\b[^.!?:]{0,25}\b"
+    + _NUMBER_WORDS +
+    r"|\b(?:won'?t|will not|not going to|don'?t need to|no need to|I'?ll skip|skip)\s+"
+    r"(?:repeat(?:ing)?|re-?shar(?:e|ing)|giv(?:e|ing)|list(?:ing)?|includ(?:e|ing)|mention(?:ing)?)\s+"
+    r"(?:it|that|(?:the|our) " + _NUMBER_WORDS + r")\s+(?:again|here|in this (?:reply|message))"
+    r"|\b(?:won'?t|will not|not going to|no need to)\s+repeat(?:ing)?\s+(?:it|that|(?:the|our) "
+    + _NUMBER_WORDS + r")", re.I)
+# Not ours, so not this rule: "You've already given us your phone number, so
+# we'll call you to confirm" and "The tracking number was already mentioned
+# in your email" were both taken out (found reading the guard, 2026-11-14).
+_NOT_OUR_NUMBER = re.compile(
+    r"\byour (?:own )?(?:phone |contact |cell |mobile |call-?back )?(?:number|phone|contact details)\b"
+    r"|\b(?:order|tracking|reference|confirmation|account|invoice|ticket|booking|"
+    r"permit|policy|claim|model|serial|part) number\b", re.I)
+# What such a sentence is often followed by, a lead-in to the real answer.
+_PLAIN_ANSWER_LEAD = re.compile(
+    r"^(?:so,?\s+)?here(?:'s| is) the (?:plain|short|simple|straight|direct) answer:\s*", re.I)
+
+
+def without_rule_talk(reply):
+    """Take out a sentence that talks about not repeating the phone number.
+
+    REFERRAL_RULE tells the model not to refer again; twice in about 20
+    Ridgeline runs (journey_eval "quote after a Friday", 2026-11-12) the
+    reply said so to the customer instead of quietly doing it. A sentence
+    about the number having been given goes; if it leads into the answer
+    with a colon ("…so I'll just say: call us at the number above"), what
+    follows the colon stays. A "Here is the plain answer:" lead-in left at
+    the front goes too. A sentence about the customer's number, or another
+    kind of number (order, tracking), is left alone. A reply is never left
+    empty."""
+    if not reply or not _RULE_TALK.search(reply):
+        return reply
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\s+", reply.strip()):
+        if _RULE_TALK.search(sentence) and not _NOT_OUR_NUMBER.search(sentence):
+            head, colon, rest = sentence.partition(":")
+            rest = rest.strip()
+            if not (colon and rest and _RULE_TALK.search(head)
+                    and not _RULE_TALK.search(rest)):
+                continue
+            sentence = rest
+        sentence = _PLAIN_ANSWER_LEAD.sub("", sentence) or sentence
+        kept.append(sentence[:1].upper() + sentence[1:])
+    text = " ".join(kept).strip()
+    if not text:
+        return reply
+    log.info("Took talk about the phone-number rule out of a reply")
+    return text
+
+
 # No channel shows markdown: the web chat displays text as typed, SMS and
 # voice can't. The channel prompts say plain text, and still (rag_eval,
 # Sunrise, 2026-10-20, temperature 0) a reply came back with "**Custom
@@ -1415,6 +1475,8 @@ def get_llm_reply(message, history=None, config=None, channel="sms",
                                        [c for c, _ in (retrieved_chunks or [])], config)
         reply = plain_text(reply)
         reply = without_repeated_number(reply, history, message, config)
+        # Following the rule quietly, not saying "I won't repeat the number".
+        reply = without_rule_talk(reply)
         # Never a dead end: an "I don't know" with nowhere to go gets one.
         return with_way_forward(reply, history, config)
 
