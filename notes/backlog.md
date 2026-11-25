@@ -134,6 +134,10 @@ Wi-Fi) and the 50-demo ceiling are fine as they are.
 
 ## Bigger features
 
+- **Website demo builder** (planned 2026-11-25): a prospect's website
+  becomes a reviewed, unlisted demo shared by link. Plan and phases in
+  `notes/website_demo_builder.md`; Miller is the baseline.
+
 - **Real Twilio texting:** `notify.py`'s SMS branch becomes a real sender
   (needs texting consent at booking); a phone number recognises returning
   customers ("Booking under Casey again?").

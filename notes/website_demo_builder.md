@@ -1,0 +1,190 @@
+# Website demo builder: plan (2026-11-25)
+
+A prospect's own website becomes a working Simon Says demo: their name,
+their services, their prices, answering the way it would on their site.
+Anyone with the link can play with it; only Casey can make one.
+
+Status: plan only, nothing built.
+
+---
+
+## The idea in one picture
+
+Today, making Miller Funeral took two days by hand (site read 2026-11-02,
+config committed 2026-11-04): read the website, write the knowledge base,
+write the YAML, mark every gap **ASK OWNER**, test. The builder does the
+first 80% of that in a few minutes and hands Casey a draft to check, the way
+a junior paralegal drafts and the lawyer signs.
+
+```
+ their website ──► crawl ──► draft ──► Casey reviews ──► commit + deploy ──► share link
+   (public)      (≤20 pages) (files +   (fix, fill gaps,   (seed files,        /demo/b/<slug>
+                              evidence)  run evals)          like Miller)       one copy per visitor
+```
+
+## Decisions (and why)
+
+1. **Operator-only.** Cost isn't the reason: a build is roughly 5–30¢. The
+   reasons are:
+   - *Consent.* A public "paste any URL" lets a stranger stand up a bot that
+     answers as a real business. For a funeral home, a wrong answer about
+     what to do after a death is a harm, not just an embarrassment.
+   - *Accuracy.* Websites rarely state hours properly, never state
+     cancellation rules, and often lack prices. An unreviewed build either
+     guesses (breaks "code settles facts") or has holes. And the person most
+     likely to try a demo of their business is its owner, who notices the
+     first wrong answer.
+2. **The output is seed files, not database rows.** Render's disk is wiped
+   on every deploy, so a demo built on the live site would vanish at the next
+   push. The builder writes `config/<slug>.yaml`, `documents/<slug>/*.md`
+   and a `seed_businesses.py` entry, the same as Miller. Review is a normal
+   diff; the demo survives deploys; nothing new to secure on the live site.
+   That's also why v1 is a **local command**, not an admin page.
+3. **Every fact the model drafts carries a quote, and code checks the
+   quote.** Same pattern as `contradictions.py`: the model must cite the
+   page sentence it took each fact from, and code confirms that sentence is
+   really in the crawled text. A fact without a verified quote becomes an
+   ASK OWNER line, never a value.
+4. **Gaps are a feature.** The ASK OWNER list ships with the demo as
+   "questions your receptionist can't answer yet". That's the sales
+   conversation.
+5. **Unlisted, labelled demos.** A prospect demo isn't on the `/demo`
+   picker, isn't indexed by search engines, and carries a banner saying it's
+   an unofficial demo built from the business's public website.
+
+## What gets built
+
+### 1. Crawl: `site_crawl.py` (no model calls)
+
+- Start at the URL Casey gives; follow links on the **same host only**.
+  Prefer pages whose link text or path looks useful (menu, services,
+  pricing, about, contact, hours, FAQ, policies, book); cap at 20 pages.
+- Every fetch goes through `web_import.fetch` (SSRF guards, size and
+  redirect limits) and `web_import.page_text` (hidden text dropped).
+- Respect `robots.txt`; a polite pause between pages; one user agent that
+  names the product (no personal details).
+- Linked PDFs (menus, price lists) go through `photo_import.read_upload`
+  as they do today.
+- Output: `builds/<slug>/pages.json` (gitignored): URL, title, text, how
+  it was read. Everything downstream works from this file, so drafting can
+  be re-run without re-crawling.
+- A page that's mostly script (some Wix sites) is reported by name, with
+  the existing advice to screenshot it instead.
+
+### 2. Draft: `site_builder.py <url> [--slug]`
+
+Sonnet 5.5, `purpose="site_builder"` in the usage ledger, one call per
+part so each prompt stays small and each part can be checked on its own:
+
+| Part | Becomes | From the website, if stated |
+|---|---|---|
+| Identity | `business:` | name, phone(s), address(es), service area |
+| Services | `services:`, a knowledge-base section each | what they do, what's included |
+| Prices | `menu:` (the only place prices live) | items and prices, verbatim |
+| Hours | `calendar.scheduling.business_hours` | a weekly table only if every day is stated; otherwise no table and an ASK OWNER |
+| Policies | `policies.cancellation`, `booking.notice` | only if stated; almost always ASK OWNER |
+| FAQ, about, locations | knowledge-base sections | as written, without restating a fact owned by YAML (one source of truth) |
+| Urgent paths | `rules:` candidates | e.g. "a death has just happened" → phone numbers first; flagged for Casey to decide, never auto-enabled |
+
+Persona and guardrails come from `config/defaults.yaml` and a persona
+picked from `config/personas.yaml` by business type; the model doesn't write
+them.
+
+Then, in code, with no model:
+- each cited quote is found in `pages.json` (whitespace-normalised), or the
+  fact is dropped to ASK OWNER;
+- every number in a drafted value (price, phone, time) appears in its quote
+  (the `photo_import.check_change` / `grounding.py` numbers check);
+- `config_check.py` runs on the new YAML, and its problems go at the top of
+  the review file.
+
+Output: the seed files, plus `builds/<slug>/REVIEW.md`: the ASK OWNER
+list, every fact with its quote and page, the `config_check` result, and
+what was skipped and why.
+
+### 3. Review (Casey, by hand)
+
+Read `REVIEW.md`, fix the files, then the usual checks: `run_tests.py`,
+a few `rag_eval.py <slug>` rows and journeys written from the ASK OWNER
+list (each one should get "call us", never a guess). Commit as for any
+business.
+
+### 4. Share: unlisted demos
+
+- `demo.py`: `TEMPLATES` entries get `listed` (default true). Prospect
+  demos are `listed: false`: `catalogue()` skips them, and
+  `clone_template` works on them unchanged.
+- `app.py`: `GET /demo/b/<slug>` shows a one-card start page for that
+  business only; `POST /demo/start` accepts it (same rate limit, same
+  `MAX_LIVE`, same daily budget cap). Unknown or listed slugs 404, so the
+  route can't be used to enumerate anything.
+- `noindex` header and meta tag on those pages; banner on the chat and
+  portal: "Unofficial demo built from <site>'s public pages by Simon Says.
+  Not affiliated with <name>."
+- Optional later: a per-demo expiry date in the YAML after which the link
+  shows "this demo has ended".
+
+## How we'll know it works (measure first)
+
+Miller is the baseline: hand-built, reviewed, with evals.
+
+1. **`builder_eval.py`** runs the builder on Miller's site and compares the
+   draft with the hand-built config and documents:
+   - facts found / missed / wrong (phones, addresses, each menu price,
+     services);
+   - ASK OWNER overlap with `miller_funeral_seed.md`;
+   - **zero** drafted facts without a verified quote (hard fail);
+   - **zero** hours or cancellation rules invented (hard fail).
+2. Run the existing Miller `rag_eval.py` rows and journeys against the
+   *drafted* business. Target: within a couple of rows of the hand-built
+   one before Casey's review.
+3. A second, different business (a salon or restaurant Casey hasn't built
+   by hand): time from URL to shareable link, and count Casey's edits. The
+   aim is under an hour.
+
+Mutation-test the guards: break the quote check and the
+no-invented-hours check on purpose, confirm `builder_eval` or a unit test
+fails, restore.
+
+## Phases
+
+| # | What | Done when |
+|---|---|---|
+| 1 | `site_crawl.py` + tests (fixture HTML, robots, same-host, page cap) | crawls Miller's site into `pages.json`; `run_tests.py` exits 0 |
+| 2 | `site_builder.py` + quote/number checks + `REVIEW.md` | `builder_eval.py` on Miller passes the two hard fails |
+| 3 | Unlisted demos: `listed`, `/demo/b/<slug>`, noindex, banner | Miller shareable by link, absent from `/demo`; tests for 404s and the picker |
+| 4 | Second business end to end | timed, edits counted, notes added here |
+| 5 (maybe) | Admin page for the builder | only if building locally becomes the bottleneck; must still end in reviewed seed files |
+| 6 (maybe) | Public self-serve | only if prospects ask; lands on a review screen, never a live bot; Turnstile + one build per visitor per day |
+
+## Cost
+
+Per build: crawl is free; drafting ~50–100k input tokens on Sonnet 5.5
+across the parts, so cents to ~30¢. Embedding the new sections: negligible.
+Playing with the demo afterwards costs what any demo costs and sits under
+`budget.py`'s daily demo cap. Builds count toward the ledger under
+`site_builder`, so `notes/spend_caps.md` numbers stay honest.
+
+## Risks and open questions
+
+- **Asking permission.** Is a labelled, unlisted demo of a real business,
+  sent only to that business, OK without asking first? (Probably yes, the
+  same as a mock-up in a sales email, but Casey decides; the banner and
+  noindex keep it from passing as theirs.)
+- **Instructions inside a website.** Page text is data. Hidden text is
+  already stripped; the drafting prompt says the pages are content to quote,
+  and the quote check means injected text can only become a fact if it is
+  visibly on the page, where Casey's review sees it.
+- **Script-built sites.** Some builders render text with JavaScript. v1
+  reports those pages; a headless-browser reader is a later option, not v1.
+- **Sensitive businesses** (funeral, medical, legal): the builder flags
+  them in `REVIEW.md` so urgent-path rules get extra review.
+- **Copying their words.** Knowledge-base sections should restate facts,
+  not paste whole pages of marketing copy.
+
+## Files
+
+New: `site_crawl.py`, `site_builder.py`, `builder_eval.py`, their tests,
+`builds/` (gitignored). Changed: `demo.py` (`listed`), `app.py`
+(`/demo/b/<slug>`), demo templates (banner, noindex), `usage_test.py`
+(knows `site_builder`), `.gitignore`, this note, `notes/backlog.md`.
