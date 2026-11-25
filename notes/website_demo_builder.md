@@ -4,7 +4,33 @@ A prospect's own website becomes a working Simon Says demo: their name,
 their services, their prices, answering the way it would on their site.
 Anyone with the link can play with it; only Casey can make one.
 
-Status: plan only, nothing built.
+Status: phase 1 (the crawler) done 2026-11-25; phase 2 next.
+
+## Phase 1 results (2026-11-25)
+
+`python3 site_crawl.py https://millerfuneralandcremationservices.com
+--slug=miller_funeral` reads 20 pages in about 50s (robots.txt has rules;
+1s pause). Prices, services, contact, locations and planning come first;
+the 20-page budget runs out on urns, resources and a grief article.
+
+What the real site taught, each now a test in `site_crawl_test.py`:
+- **Obituaries are private people.** Individual obituaries are links from
+  the home page, and the home page's "Recent Obituaries" box lists names
+  and death dates. Obituary, tribute and guestbook pages are never
+  followed, and the text of any link to one is dropped from the page.
+  Nobody's name or death reaches pages.json.
+- **Search-form results** (`?first_name=&maiden=&…`) are one page under
+  many addresses; links whose query is mostly blank aren't followed.
+- **"privacy-policy" scored like a policy page** ("polic" +5, "privacy"
+  −5); privacy now weighs −10.
+- `fetch` follows redirects itself, so a redirect off the site was
+  fetched before being thrown away; the crawler's opener now refuses
+  another site's host before any request.
+- `/services` redirects to a page already read: listed as skipped.
+
+For phase 2: the 30,000-character `/staff` page is mostly biographies
+(cap or skip?), and `/covid-notification` is stale. Drafting should treat
+those as low-value, not as current policy.
 
 ---
 

@@ -9,3 +9,6 @@ logs/
 
 # seed_check.py --reset copies the database here first: local data, never committed.
 backups/
+
+# site_crawl.py writes other businesses' websites here: never committed.
+builds/

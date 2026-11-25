@@ -161,10 +161,11 @@ def resolve(host, port, resolver=None):
 # Fetching
 # ---------------------------------------------------------------------------
 
-def _open(scheme, address, host, port, path, deadline):
+def _open(scheme, address, host, port, path, deadline, user_agent=USER_AGENT):
     """(status, headers {lowercase: value}, body bytes) for one GET to the
     checked address, with the host name for the Host header and TLS. The
-    network part: tests replace it."""
+    network part: tests replace it. site_crawl passes its own user_agent:
+    a crawl isn't a page its owner asked for, so it doesn't say it is."""
     import urllib3
     timeout = urllib3.Timeout(connect=CONNECT_SECONDS,
                               read=max(1.0, min(READ_SECONDS, deadline - time.monotonic())))
@@ -188,7 +189,7 @@ def _open(scheme, address, host, port, path, deadline):
                                 redirect=False, preload_content=False,
                                 assert_same_host=False, release_conn=False,
                                 headers={"Host": host,
-                                         "User-Agent": USER_AGENT,
+                                         "User-Agent": user_agent,
                                          "Accept": "text/html,application/pdf,image/*;q=0.8,*/*;q=0.5",
                                          # Every browser sends one; some firewalls flag its absence.
                                          "Accept-Language": "en-US,en;q=0.9",
@@ -235,7 +236,11 @@ def fetch(url, resolver=None, opener=None):
             url = urljoin(f"{scheme}://{host}{path}", location)
             continue
         if status >= 400:
-            _refused(host, status, headers, body)
+            try:
+                _refused(host, status, headers, body)
+            except WebProblem as e:
+                e.status = status          # robots.txt: a 404 means "no rules", a 503 doesn't
+                raise
         media = (headers.get("content-type") or "").split(";")[0].strip().lower()
         return {"url": f"{scheme}://{host}{path}", "type": media, "body": body,
                 "charset": _charset(headers.get("content-type") or "")}
