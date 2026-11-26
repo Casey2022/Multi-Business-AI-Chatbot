@@ -4,7 +4,49 @@ A prospect's own website becomes a working Simon Says demo: their name,
 their services, their prices, answering the way it would on their site.
 Anyone with the link can play with it; only Casey can make one.
 
-Status: phase 1 (the crawler) done 2026-11-25; phase 2 next.
+Status: phases 1 (crawler) and 2 (drafting) done 2026-11-25; phase 3
+(unlisted demo links) next.
+
+## Phase 2 results (2026-11-25)
+
+`python3 site_builder.py miller_funeral` drafts from `pages.json` in two
+Sonnet 5.5 calls (sections, then facts; the pages block is cached), 11-19
+cents, and writes `builds/<slug>/draft/` (config + knowledge base),
+`REVIEW.md` and `draft.json`. Nothing goes into `config/` or `documents/`.
+
+`builder_eval.py miller_funeral --repeat=3`, final version: 3/3 pass the
+hard checks (every kept fact's quotes on the site with its numbers, no
+invented hours or policies, config not broken); each run found 2/2 phones,
+2/2 addresses, 14/14 prices, 8-9 of the 11 hand-built sections. Missing
+every time: "If Someone Has Just Died" (urgent rules are written by hand:
+REVIEW.md says so for a sensitive business) and "Obituaries" (never read,
+on purpose). The owner-question overlap (1-2 of 8) is a rough word-overlap
+measure; read the lists side by side.
+
+What the live runs taught, each now a test in `site_builder_test.py`:
+- **A real quote can back a fact it barely touches.** "Cary LaForce is the
+  Office Administrator" quoted only "Office Administrator"; four staff
+  names rode on a quote naming one. Facts now take up to four quotes, and
+  code requires every name in them (the business's own name excepted) and
+  half the fact's other words.
+- **Price tables pair by layout.** "Price $2,900 $4,620 $5,205" proves the
+  prices, not which package each belongs to. Such prices are kept and
+  listed under "Check these prices against the page", including when the
+  name and the price come from two different quotes (the model's first
+  answer to "you may send several quotes").
+- **A bare amount** ("$1,395") counts for a price only on the same page as
+  its name quote; run 2 had lost five cremation prices to the length rule.
+- **Phones and addresses reach the files from code** (a Contact and
+  Locations section): the second number was in draft.json but nowhere a
+  customer could hear it. A location label is kept only if its quote says it.
+- **Dot leaders aren't ellipses.** Rejecting "..." also rejected every
+  price list.
+- The eval was wrong twice (prices written as words weren't counted; ASK
+  OWNER lines wrapping over two lines were cut): fixed in the eval.
+
+Left for review, not code: a stale COVID/FEMA notice drafted as "Pricing
+information" (its quote is real; only a person can call it out of date),
+and "Winton Road So." vs "South" (abbreviations fail the name check).
 
 ## Phase 1 results (2026-11-25)
 
