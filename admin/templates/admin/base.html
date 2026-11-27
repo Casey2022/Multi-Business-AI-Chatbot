@@ -18,6 +18,8 @@
   {# Demo visitors only (analytics.py): never a real owner's portal, the
      operator's, or a signed-out page like the reset link's. #}
   {% if viewer and viewer.email.endswith('@demo.invalid') %}{% include "_analytics.html" %}{% endif %}
+  {% set prospect = prospect_of(business) if business is defined and business else None %}
+  {% if prospect %}<meta name="robots" content="noindex, nofollow">{% endif %}
 </head>
 <body>
 
@@ -89,6 +91,7 @@
 </nav>
 
 <div class="page">
+  {% if prospect %}{% include "_prospect_note.html" %}{% endif %}
   {% if business is defined and business and business.is_demo %}
     <div class="demobar">
       <span class="chip chip-pending">Demo</span>

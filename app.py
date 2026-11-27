@@ -31,7 +31,7 @@ from logging_setup import setup_logging, new_turn, scrub
 setup_logging()
 
 from flask import (Flask, request, render_template, redirect, session,
-                   url_for)
+                   url_for, make_response)
 from twilio.twiml.messaging_response import MessagingResponse
 from twilio.request_validator import RequestValidator
 
@@ -668,12 +668,12 @@ def text_page(slug):
     import sms
     config = _customer_config(business)
     phone = _new_sim_number(business["id"])
-    return render_template(
+    return _unindexed(render_template(
         "text.html", business=business, is_demo=bool(business.get("is_demo")),
         sim_phone=phone, sim_token=_sim_signer().dumps(phone),
         cost_out=sms.COST_OUT_CENTS, cost_in=sms.COST_IN_CENTS,
         greeting=(f"Hi! This is {config['business']['name']}. Text us a question "
-                  f"or to book." if config else _offline_reply(business)))
+                  f"or to book." if config else _offline_reply(business))), business)
 
 
 @app.route("/textsim/<slug>", methods=["POST"])
@@ -729,12 +729,63 @@ def textsim_updates(slug):
                           "out": sms.segments(sms.for_sms(n["body"]))} for n in notes]}
 
 
+def prospect_of(business):
+    """The "unofficial demo" details for a prospect demo or a copy of one
+    (demo.prospect_of), for the banner in the chat, text and portal pages."""
+    from demo import prospect_of as find
+    return find(business)
+
+
+app.add_template_global(prospect_of, "prospect_of")
+
+# Prospect demos are shared by link with one business, so search engines are
+# asked to leave them out: this header on every page of one, and a meta tag
+# in the page as well (some crawlers read only one of the two).
+NOINDEX = "noindex, nofollow"
+
+
+def _unindexed(page, business):
+    response = make_response(page)
+    if prospect_of(business):
+        response.headers["X-Robots-Tag"] = NOINDEX
+    return response
+
+
 @app.route("/demo", methods=["GET"])
 def demo_picker():
     """Pick a business to explore. The front door of the sandbox."""
     from demo import catalogue
     return render_template("demo_picker.html", templates=catalogue(),
                            error=request.args.get("error"))
+
+
+@app.route("/demo/b/<slug>", methods=["GET"])
+def demo_prospect(slug):
+    """One business's demo, by link: the page sent to a prospect.
+
+    Not on the picker (demo.TEMPLATES `listed: False`). A listed or unknown
+    slug is a 404 the same as a business that doesn't exist, so the address
+    can't be used to find out which businesses are set up here. Starting it
+    is the same POST /demo/start as the picker, with the same rate limit,
+    ceiling and daily budget."""
+    from demo import unlisted
+    entry = unlisted(slug)
+    if not entry:
+        return "Not found", 404
+    response = make_response(render_template(
+        "demo_picker.html", templates=[entry], prospect=entry,
+        error=request.args.get("error")))
+    response.headers["X-Robots-Tag"] = NOINDEX
+    return response
+
+
+def _demo_error(slug, message):
+    """Back to where the visitor started: the link page for a prospect demo
+    (the picker doesn't show it), the picker otherwise."""
+    from demo import unlisted
+    if unlisted(slug):
+        return redirect(url_for("demo_prospect", slug=slug, error=message))
+    return redirect(url_for("demo_picker", error=message))
 
 
 @app.route("/demo/start", methods=["POST"])
@@ -754,18 +805,13 @@ def demo_start():
     allowed, wait = ratelimit.demo_start(_client_ip())
     if not allowed:
         log_web.warning("Demo creation throttled for %s", _client_ip())
-        return redirect(url_for(
-            "demo_picker",
-            error=f"That's a lot of demos. Try again in {max(wait, 1)} seconds."
-        ))
+        return _demo_error(
+            slug, f"That's a lot of demos. Try again in {max(wait, 1)} seconds.")
 
     from demo import clone_template
     minted = clone_template(slug)
     if not minted:
-        return redirect(url_for(
-            "demo_picker",
-            error="Couldn't start that demo just now — please try another."
-        ))
+        return _demo_error(slug, "Couldn't start that demo just now — please try another.")
 
     # Sign them in as the clone's owner. Set directly rather than posting
     # the generated password back through the login form: the password
@@ -826,13 +872,13 @@ def chat_page(slug):
     if not business:
         return "Unknown business", 404
     config = _customer_config(business)
-    return render_template(
+    return _unindexed(render_template(
         "demo.html",
         business=business,
         is_demo=bool(business.get("is_demo")),
         greeting=(f"Hi! I'm the {config['business']['name']} assistant. How can I help?"
                   if config else _offline_reply(business)),
-    )
+    ), business)
 @app.route("/demo/leave", methods=["GET"])
 def demo_leave():
     """Give someone their own account back after a demo.

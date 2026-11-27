@@ -136,7 +136,8 @@ Wi-Fi) and the 50-demo ceiling are fine as they are.
 
 - **Website demo builder** (planned 2026-11-25): a prospect's website
   becomes a reviewed, unlisted demo shared by link. Plan and phases in
-  `notes/website_demo_builder.md`; Miller is the baseline.
+  `notes/website_demo_builder.md`; Miller is the baseline. Phases 1-3 done
+  (crawl, draft, `/demo/b/<slug>`); phase 4, a second business timed, next.
 
 - **Real Twilio texting:** `notify.py`'s SMS branch becomes a real sender
   (needs texting consent at booking); a phone number recognises returning

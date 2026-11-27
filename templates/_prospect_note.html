@@ -1,0 +1,8 @@
+{# The "unofficial demo" line on every page of a prospect demo
+   (demo.prospect_of): a real business, set up from its public website for
+   that business to try, so no page of it may pass as theirs.
+   Expects `prospect` = {"site", "name"}. #}
+<p class="flash flash-warning prospectnote" role="note">
+  Unofficial demo built from {{ prospect.site }}&rsquo;s public pages by Simon Says.
+  Not affiliated with {{ prospect.name }}.
+</p>

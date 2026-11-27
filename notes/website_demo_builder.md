@@ -5,7 +5,38 @@ their services, their prices, answering the way it would on their site.
 Anyone with the link can play with it; only Casey can make one.
 
 Status: phases 1 (crawler) and 2 (drafting) done 2026-11-25; phase 3
-(unlisted demo links) next.
+(unlisted demo links) done 2026-11-27; phase 4 (a second business, timed)
+next.
+
+## Phase 3 results (2026-11-27)
+
+Miller is shareable as `/demo/b/miller_funeral` once pushed, and isn't on
+`/demo`.
+
+- `demo.TEMPLATES` entries take `listed: False` and `site:`. `catalogue()`
+  skips unlisted ones; `demo.unlisted(slug)` is the link page's lookup;
+  `demo.prospect_of(business)` says whether a business is a prospect demo
+  or a visitor's copy of one (by `demo_of`), naming the template, so a
+  renamed copy still names the real business.
+- `GET /demo/b/<slug>` is the picker page with one card and prospect
+  wording. A listed or unknown slug gets the same 404 body, so the address
+  can't be used to find out which businesses exist. Starting goes through
+  the ordinary `POST /demo/start`; a rate-limit or ceiling error returns to
+  the link page, not the picker that doesn't show it.
+- Every page of a prospect demo (link page, chat, text, portal, and the
+  real `/chat/miller_funeral`) carries "Unofficial demo built from <site>'s
+  public pages by Simon Says. Not affiliated with <name>." (one partial,
+  `templates/_prospect_note.html`) and a noindex meta tag; the link, chat
+  and text pages also send `X-Robots-Tag: noindex, nofollow`. A cleared
+  copy's "Start a new one" goes back to the link page.
+- **Found on the way:** `clone_template` accepted any slug in the
+  database, so posting a real client's slug to `/demo/start` copied their
+  settings and knowledge base into a stranger's sandbox. Now only slugs in
+  `TEMPLATES` can be cloned.
+- `demo_prospect_test.py`, 40 checks; 8 guards mutation-tested (picker,
+  404 for listed, templates only, template's name, header, meta, portal
+  line, error return), all caught.
+- If a prospect becomes a client: take its `TEMPLATES` entry out.
 
 ## Phase 2 results (2026-11-25)
 

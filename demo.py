@@ -93,21 +93,83 @@ TEMPLATES = [
         "blurb": "Orders rather than appointments: three pickups can share "
                  "one slot, and the lead time depends on what you ordered.",
     },
+
+    # Prospect demos (notes/website_demo_builder.md): a real business, built
+    # from its public website, shared with that business by link
+    # (/demo/b/<slug>). `listed: False` keeps it off the picker; `site` is
+    # named in the "unofficial demo" banner on every page of it. If the
+    # business becomes a client, take its entry out of this list.
+    {
+        "slug":   "miller_funeral",
+        "kind":   "Funeral home",
+        "blurb":  "Two funeral homes with a phone number each, a free "
+                  "pre-planning consultation to book, and a message about a "
+                  "death that has just happened answered with the phone "
+                  "numbers first.",
+        "listed": False,
+        "site":   "millerfuneralandcremationservices.com",
+    },
 ]
 
 
+def template_entry(slug):
+    """The TEMPLATES entry for this slug, or None."""
+    return next((t for t in TEMPLATES if t["slug"] == slug), None)
+
+
+def is_listed(entry):
+    return entry.get("listed", True) is not False
+
+
 def catalogue():
-    """The templates to show on the picker, each with its live name.
+    """The listed templates to show on the picker, each with its live name.
 
     A template missing from the database is skipped rather than raised on:
     a half-seeded install should show four cards, not a 500.
     """
     out = []
     for entry in TEMPLATES:
+        if not is_listed(entry):
+            continue
         row = get_business_by_slug(entry["slug"])
         if row and not is_demo(row):
             out.append({**entry, "name": row["name"]})
     return out
+
+
+def unlisted(slug):
+    """The prospect demo at /demo/b/<slug>, with its live name, or None.
+
+    None for a listed template too, not only an unknown slug: the link page
+    is for unlisted ones, and answering for every slug would let anyone
+    probe which businesses exist."""
+    entry = template_entry(slug)
+    if not entry or is_listed(entry):
+        return None
+    row = get_business_by_slug(slug)
+    if not row or is_demo(row):
+        return None
+    return {**entry, "name": row["name"]}
+
+
+def prospect_of(business):
+    """{"slug", "site", "name"} when this business is a prospect demo (an
+    unlisted template) or a visitor's copy of one; else None. The pages use
+    it for the "unofficial demo" banner and to keep search engines out.
+
+    The name is the template's, not the copy's: a visitor can rename their
+    copy, and the banner names the real business it isn't affiliated with."""
+    if not business:
+        return None
+    template = business
+    if is_demo(business):
+        template = get_business_by_id(business.get("demo_of")) if business.get("demo_of") else None
+        if not template:
+            return None
+    entry = template_entry(template.get("slug"))
+    if not entry or is_listed(entry):
+        return None
+    return {"slug": entry["slug"], "site": entry["site"], "name": template["name"]}
 
 
 def is_demo(business):
@@ -131,6 +193,13 @@ def clone_template(template_slug, now=None):
 
     Returns None if the template doesn't exist or the demo ceiling is full.
     """
+    if not template_entry(template_slug):
+        # Only the businesses in TEMPLATES. Before 2026-11-25 any slug in the
+        # database could be posted to /demo/start, so a stranger could copy
+        # a real client's settings and knowledge base into a sandbox of
+        # their own.
+        log.warning("Refused to clone %r — not a demo template", template_slug)
+        return None
     template = get_business_by_slug(template_slug)
     if not template:
         log.warning("No template business with slug %r", template_slug)

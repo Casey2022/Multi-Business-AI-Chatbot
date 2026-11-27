@@ -1044,6 +1044,9 @@ table[data-resizable] th { overflow-wrap: anywhere; }
   min-height: 0;
 }
 .chatnote { text-align: center; }
+/* The "unofficial demo" line on a prospect demo (templates/_prospect_note.html). */
+.prospectnote { text-align: center; }
+.prospectwrap { width: 100%; max-width: 980px; margin: 0 auto; padding: var(--s4) var(--s4) 0; }
 
 .chatcard { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .chathead { flex-direction: column; align-items: flex-start; gap: 1px; }

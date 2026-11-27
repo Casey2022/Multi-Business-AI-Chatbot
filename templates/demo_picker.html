@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Try Simon Says — AI receptionist</title>
+  <title>{% if prospect %}{{ prospect.name }}: an AI receptionist demo{% else %}Try Simon Says — AI receptionist{% endif %}</title>
+  {# /demo/b/<slug>: one prospect's demo, shared by link (app.demo_prospect). #}
+  {% if prospect %}<meta name="robots" content="noindex, nofollow">{% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap">
@@ -19,6 +21,26 @@
 </nav>
 
 <div class="page">
+  {% if prospect %}
+  <div class="hero">
+    <h1>Your receptionist, answering as {{ prospect.name }}</h1>
+    <p class="lede">
+      We set this up from {{ prospect.site }}&rsquo;s public pages, to show
+      how an AI receptionist would answer your customers. You get your own copy:
+      the chat a customer sees, and the portal you&rsquo;d use to change what it says.
+    </p>
+    <p class="footnote">
+      Where the website doesn&rsquo;t say something, it tells the customer to
+      call rather than guess. Nothing you do here is seen by anyone else, and
+      your copy is cleared once you&rsquo;ve finished with it.
+    </p>
+    <p class="footnote">
+      Something it got wrong, or a question it should answer? Use
+      <strong>Send feedback</strong> at the top of the chat. A person reads every message.
+    </p>
+  </div>
+  {% include "_prospect_note.html" %}
+  {% else %}
   <div class="hero">
     <h1>Pick a business and it's yours</h1>
     <p class="lede">
@@ -35,6 +57,7 @@
       <strong>Send feedback</strong> at the top of the page. A person reads every message.
     </p>
   </div>
+  {% endif %}
 
   {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
 
@@ -47,7 +70,7 @@
           <span class="pick-name">{{ t.name }}</span>
           <p class="pick-blurb">{{ t.blurb }}</p>
           <input type="hidden" name="template" value="{{ t.slug }}">
-          <button class="btn btn-primary" type="submit">Explore this one</button>
+          <button class="btn btn-primary" type="submit">{{ "Try it" if prospect else "Explore this one" }}</button>
         </form>
       {% endfor %}
     </div>

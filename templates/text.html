@@ -10,6 +10,8 @@
   {% include "_theme_head.html" %}
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   {% if is_demo %}{% include "_analytics.html" %}{% endif %}
+  {% set prospect = prospect_of(business) %}
+  {% if prospect %}<meta name="robots" content="noindex, nofollow">{% endif %}
 </head>
 <body class="chatpage">
 
@@ -25,6 +27,7 @@
   </span>
 </nav>
 
+{% if prospect %}<div class="prospectwrap">{% include "_prospect_note.html" %}</div>{% endif %}
 <div class="textwrap">
   <div class="phone" aria-label="A phone texting {{ business.name }}">
     <div class="phone-status" aria-hidden="true">
@@ -133,7 +136,7 @@
     clearInterval(updatesTimer);
     const row = addText({{ ('This demo copy has been cleared: they\'re removed after an hour idle, or when the server restarts. ' if is_demo else 'This chat isn\'t available any more. ') | tojson }}, "in", "", "sms-notice");
     const link = document.createElement("a");
-    link.href = {{ url_for('demo_picker') | tojson }};
+    link.href = {{ (url_for('demo_prospect', slug=prospect.slug) if prospect else url_for('demo_picker')) | tojson }};
     link.textContent = {{ ('Start a new one' if is_demo else 'Pick a business') | tojson }};
     row.querySelector(".sms-bubble").appendChild(link);
     input.disabled = true;
