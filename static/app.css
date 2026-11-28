@@ -1048,6 +1048,74 @@ table[data-resizable] th { overflow-wrap: anywhere; }
 .prospectnote { text-align: center; }
 .prospectwrap { width: 100%; max-width: 980px; margin: 0 auto; padding: var(--s4) var(--s4) 0; }
 
+/* The chat inside the widget's frame (/chat/<slug>/embed): no bar, edge to edge. */
+.chatembed { min-height: 0; height: 100vh; display: flex; flex-direction: column; }
+.chatembed .chatwrap { max-width: none; padding: 0; height: 100%; }
+.chatembed .chatcard { border-radius: 0; border: 0; }
+.chatembed .chathead { display: none; }   /* the panel's own bar names the business */
+
+/* ---------------------------------------------------------------------- *
+ * The website mockup (/demo/site/<slug>): pictures of a prospect's own
+ * pages, our bar across the top, the chat widget over them.
+ * ---------------------------------------------------------------------- */
+/* Plain behind the pictures, which stop at 1280 px on a wide screen. */
+.sitemock { background: var(--surface-solid); }
+.sitemock-bar {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--surface-solid); border-bottom: 1px solid var(--rule-strong);
+}
+.sitemock-top {
+  display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap;
+  padding: var(--s2) var(--s4);
+}
+.sitemock-note { flex: 1; min-width: 240px; font-size: var(--text-xs); color: var(--pending); margin: 0; }
+.sitemock-tabs { display: flex; gap: var(--s1); padding: 0 var(--s4) var(--s2); overflow-x: auto; }
+.sitemock-tab {
+  padding: 4px var(--s3); border-radius: var(--radius-sm); font-size: var(--text-sm);
+  color: var(--ink-soft); text-decoration: none; border: 1px solid var(--rule); white-space: nowrap;
+}
+.sitemock-tab:hover { color: var(--ink-strong); border-color: var(--rule-bold); }
+.sitemock-tab.is-current { color: var(--on-fill); background: var(--pen-fill); border-color: var(--pen-fill); }
+.sitemock-page { display: flex; justify-content: center; }
+.sitemock-shot { display: block; width: 100%; max-width: 1280px; height: auto; }
+
+/* The chat bubble and its panel (static/widget.js). */
+.widget-fallback { position: fixed; right: var(--s4); bottom: var(--s4); z-index: 20; }
+.widget-fallback[hidden] { display: none; }
+.widget-bubble {
+  position: fixed; right: var(--s4); bottom: var(--s4); z-index: 20;
+  padding: 12px 20px; border-radius: 999px; border: 0; cursor: pointer;
+  font: 600 var(--text-md) var(--body);
+  background: var(--pen-fill); color: var(--on-fill); box-shadow: var(--shadow);
+}
+.widget-bubble:hover { background: var(--pen-fill-hover); }
+.widget-bubble:focus-visible { outline: 3px solid var(--pen-bright); outline-offset: 3px; }
+.widget-panel {
+  position: fixed; right: var(--s4); bottom: calc(var(--s4) + 60px); z-index: 20;
+  width: min(400px, calc(100vw - 2 * var(--s4))); height: min(600px, calc(100vh - 200px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface-solid); border: 1px solid var(--rule-strong);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.widget-panel[hidden] { display: none; }
+.widget-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--s2) var(--s3); border-bottom: 1px solid var(--rule);
+}
+.widget-title { font-weight: 600; color: var(--ink); }
+.widget-close {
+  background: none; border: 0; cursor: pointer; font-size: var(--text-xl); line-height: 1;
+  color: var(--ink-soft); padding: 0 var(--s1);
+}
+.widget-close:hover { color: var(--ink-strong); }
+.widget-frame { flex: 1; width: 100%; border: 0; }
+@media (max-width: 700px) {
+  /* Pinned, the bar took a third of a phone's screen: here it scrolls away. */
+  .sitemock-bar { position: static; }
+  .sitemock-top { padding: var(--s2) var(--s3); gap: var(--s2); }
+  .widget-panel { right: var(--s2); left: var(--s2); width: auto; height: calc(100vh - 110px); }
+}
+
 .chatcard { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .chathead { flex-direction: column; align-items: flex-start; gap: 1px; }
 .chathead-sub { font-family: var(--body); font-size: var(--text-sm);

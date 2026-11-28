@@ -8,6 +8,34 @@ Status: phases 1 (crawler) and 2 (drafting) done 2026-11-25; phase 3
 (unlisted demo links) and phase 4 (a second business, Dragon House) done
 2026-11-27. Phases 5 and 6 stay "maybe".
 
+## Website mockup (2026-11-28): our chat on "their" website
+
+Casey's ask: a prospect should see their own website with the chat already
+on it. Built as pictures, not a copy: `site_shots.py <slug>` takes
+full-page pictures (desktop 1280 wide and phone) of the crawled pages
+through the Chrome on this Mac (Playwright, local only), removing cookie
+banners and anything else pinned over the page. `/demo/site/<slug>` shows
+them, a tab per page, with the chat widget (`static/widget.js`) open over
+them; the widget's panel frames `/chat/<slug>/embed`, the only page that
+may be framed, and only by our own pages. "Try it" on `/demo/b/<slug>`
+lands there when the pictures exist (Miller has none: the chat page, as
+before). Unlisted, noindex, and a bar saying it's an unofficial picture
+whose links don't work.
+
+Why pictures: a copy of their HTML breaks on their scripts and hosts, and
+a working copy of a real business's site at our address is close to what
+a phishing page is. A picture looks the same in a pitch, and can't pass
+for the site.
+
+**Not deployed yet:** `demo_sites/` is gitignored. The repo is public, and
+Dragon House's footer says "Do not copy any content (including images)
+without our consent". Committing the pictures publishes them on GitHub.
+Until that's decided, `/demo/site/` 404s on Render and works on this Mac.
+
+Checked in the browser (desktop and phone): the menu question "a quart of
+wonton soup and a pint of beef fried rice" got $12.95 in the widget over
+the menu page. `demo_site_test.py` 36 checks; 10 guards mutation-tested.
+
 ## Phase 4 results (2026-11-27): Dragon House Chinese Restaurant
 
 dragonhousechinesepenfield.com, a hibu site: two pages of text (a phone

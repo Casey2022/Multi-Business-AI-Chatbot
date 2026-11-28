@@ -31,7 +31,7 @@ from logging_setup import setup_logging, new_turn, scrub
 setup_logging()
 
 from flask import (Flask, request, render_template, redirect, session,
-                   url_for, make_response)
+                   url_for, make_response, send_file, abort)
 from twilio.twiml.messaging_response import MessagingResponse
 from twilio.request_validator import RequestValidator
 
@@ -851,6 +851,11 @@ def demo_start():
     session.permanent = True
     log_web.info("Demo started: %s from template %r",
                  minted["business"]["slug"], slug)
+    # A prospect whose website was pictured (site_shots.py) sees our chat
+    # on their own site first; everyone else lands in the chat page.
+    from demo import site_pictures
+    if site_pictures(slug):
+        return redirect(url_for("demo_site", slug=minted["business"]["slug"]))
     return redirect(url_for("chat_page", slug=minted["business"]["slug"]))
 
 
@@ -879,6 +884,68 @@ def chat_page(slug):
         greeting=(f"Hi! I'm the {config['business']['name']} assistant. How can I help?"
                   if config else _offline_reply(business)),
     ), business)
+@app.route("/chat/<slug>/embed", methods=["GET"])
+def chat_embed(slug):
+    """The chat page without its frame (no top bar, no notes), for the panel
+    the widget opens (static/widget.js). It may be shown in a frame on our
+    own pages only (admin/headers.allow_own_frame); a client's own website
+    would be named there when the widget goes onto real sites."""
+    business = get_business_by_slug(slug)
+    if not business:
+        return "Unknown business", 404
+    from admin.headers import allow_own_frame
+    allow_own_frame()
+    config = _customer_config(business)
+    return _unindexed(render_template(
+        "demo.html", business=business, embed=True,
+        is_demo=bool(business.get("is_demo")),
+        greeting=(f"Hi! I'm the {config['business']['name']} assistant. How can I help?"
+                  if config else _offline_reply(business)),
+    ), business)
+
+
+def _site_demo(slug):
+    """(business, prospect, pictured pages) for a prospect demo, or a
+    visitor's copy of one, whose website was pictured; else a 404."""
+    from demo import site_pictures
+    business = get_business_by_slug(slug)
+    prospect = prospect_of(business)
+    pages = site_pictures(prospect["slug"]) if prospect else None
+    if not pages:
+        abort(404)
+    return business, prospect, pages
+
+
+@app.route("/demo/site/<slug>", methods=["GET"])
+def demo_site(slug):
+    """Our chat on the prospect's own website: full-page pictures of their
+    pages (site_shots.py), a tab for each, and the chat widget over them.
+    Pictures rather than a copy of the site: nothing of theirs runs and no
+    link of theirs works, so it can't pass for the real site, and the bar
+    across the top says what it is. Unlisted and noindex like /demo/b/."""
+    business, prospect, pages = _site_demo(slug)
+    shown = request.args.get("page", 0, type=int)
+    shown = shown if 0 <= shown < len(pages) else 0
+    response = make_response(render_template(
+        "demo_site.html", business=business, prospect=prospect, pages=pages, shown=shown,
+        is_demo=bool(business.get("is_demo"))))
+    response.headers["X-Robots-Tag"] = NOINDEX
+    return response
+
+
+@app.route("/demo/site/<slug>/picture/<int:index>-<view>.jpg", methods=["GET"])
+def demo_site_picture(slug, index, view):
+    """One picture of the prospect's website: only files its site.json lists."""
+    from demo import picture_path
+    _business, prospect, _pages = _site_demo(slug)
+    path = picture_path(prospect["slug"], index, view)
+    if not path:
+        abort(404)
+    response = send_file(path, mimetype="image/jpeg", max_age=3600)
+    response.headers["X-Robots-Tag"] = NOINDEX
+    return response
+
+
 @app.route("/demo/leave", methods=["GET"])
 def demo_leave():
     """Give someone their own account back after a demo.

@@ -14,8 +14,10 @@
   {% set prospect = prospect_of(business) %}
   {% if prospect %}<meta name="robots" content="noindex, nofollow">{% endif %}
 </head>
-<body class="chatpage">
+<body class="chatpage{% if embed %} chatembed{% endif %}">
 
+{# embed: the panel the widget opens (app.chat_embed), so no bar, notes or tour. #}
+{% if not embed %}
 <nav class="topnav">
   <a class="wordmark" href="{{ url_for('demo_picker') }}">Simon<em> Says</em></a>
   <span class="nav-links">
@@ -31,10 +33,11 @@
     {% include "_theme_toggle.html" %}
   </span>
 </nav>
+{% endif %}
 
 <div class="chatwrap">
-  {% if prospect %}{% include "_prospect_note.html" %}{% endif %}
-  {% if is_demo %}
+  {% if prospect and not embed %}{% include "_prospect_note.html" %}{% endif %}
+  {% if is_demo and not embed %}
     <p class="footnote chatnote">
       This is your own copy of {{ business.name }}. Chat with it as a customer,
       then change what it says as the owner.
@@ -45,8 +48,8 @@
   <div class="card chatcard">
     <div class="card-title chathead">
       {{ business.name }}
-      <span class="chathead-sub">Ask a question or start a booking ·
-        <a href="{{ url_for('text_page', slug=business.slug) }}">try it as a text message</a>
+      <span class="chathead-sub">Ask a question or start a booking{% if not embed %} ·
+        <a href="{{ url_for('text_page', slug=business.slug) }}">try it as a text message</a>{% endif %}
         <span id="newChatWrap" hidden> · <a href="#" id="newChat">start a new chat</a></span></span>
     </div>
 
@@ -64,7 +67,7 @@
   </div>
 </div>
 
-{% if is_demo %}<script src="{{ url_for('static', filename='demo-tour.js') }}" defer></script>{% endif %}
+{% if is_demo and not embed %}<script src="{{ url_for('static', filename='demo-tour.js') }}" defer></script>{% endif %}
 <script nonce="{{ csp_nonce() }}">
   const slug = {{ business.slug | tojson }};
 
@@ -141,6 +144,7 @@
     const link = document.createElement("a");
     link.href = {{ (url_for('demo_prospect', slug=prospect.slug) if prospect else url_for('demo_picker')) | tojson }};
     link.textContent = {{ ('Start a new one' if is_demo else 'Pick a business') | tojson }};
+    {% if embed %}link.target = "_top";   // out of the widget's frame{% endif %}
     row.querySelector(".bubble").appendChild(link);
     input.disabled = true;
     btn.disabled = true;

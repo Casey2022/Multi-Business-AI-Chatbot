@@ -12,3 +12,8 @@ backups/
 
 # site_crawl.py writes other businesses' websites here: never committed.
 builds/
+
+# site_shots.py's pictures of prospects' websites: not committed until it's
+# decided they may be (the repo is public; Dragon House's site says not to
+# copy its content without consent). /demo/site/<slug> 404s without them.
+demo_sites/

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ prospect.name }}: your website with Simon Says</title>
+  {# /demo/site/<slug> (app.demo_site): pictures of a prospect's own pages
+     (site_shots.py) with the chat widget over them. Unlisted, noindex. #}
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap">
+  {% include "_theme_head.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% if is_demo %}{% include "_analytics.html" %}{% endif %}
+</head>
+<body class="sitemock">
+
+<header class="sitemock-bar">
+  <div class="sitemock-top">
+    <a class="wordmark" href="{{ url_for('demo_prospect', slug=prospect.slug) }}">Simon<em> Says</em></a>
+    <p class="sitemock-note">
+      A picture of {{ prospect.site }}&rsquo;s pages with our assistant added: an
+      unofficial demo, not affiliated with {{ prospect.name }}. Its links don&rsquo;t work; the chat does.
+    </p>
+    <span class="nav-links">
+      {% if is_demo %}
+        <a class="nav-link" href="{{ url_for('admin.settings', business_id=business.id) }}">Owner&rsquo;s portal</a>
+      {% endif %}
+      <a class="nav-link" href="{{ url_for('chat_page', slug=business.slug) }}">Full-page chat</a>
+      {% include "_theme_toggle.html" %}
+    </span>
+  </div>
+  {% if pages | length > 1 %}
+    <nav class="sitemock-tabs" aria-label="Pages of {{ prospect.site }}">
+      {% for p in pages %}
+        <a class="sitemock-tab{% if loop.index0 == shown %} is-current{% endif %}"
+           href="{{ url_for('demo_site', slug=business.slug, page=loop.index0) }}"
+           {% if loop.index0 == shown %}aria-current="page"{% endif %}>{{ p.label }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+</header>
+
+<main class="sitemock-page">
+  {% set p = pages[shown] %}
+  <picture>
+    <source media="(max-width: 700px)"
+            srcset="{{ url_for('demo_site_picture', slug=business.slug, index=shown, view='mobile') }}"
+            width="{{ p.mobile.width }}" height="{{ p.mobile.height }}">
+    <img class="sitemock-shot"
+         src="{{ url_for('demo_site_picture', slug=business.slug, index=shown, view='desktop') }}"
+         width="{{ p.desktop.width }}" height="{{ p.desktop.height }}"
+         alt="A picture of the {{ p.label }} page of {{ prospect.site }}">
+  </picture>
+</main>
+
+<div data-simon-widget data-open="true"
+     data-src="{{ url_for('chat_embed', slug=business.slug) }}" data-name="{{ prospect.name }}">
+  <a class="btn btn-primary widget-fallback" href="{{ url_for('chat_page', slug=business.slug) }}">Chat with {{ prospect.name }}</a>
+</div>
+<script src="{{ url_for('static', filename='widget.js') }}" defer></script>
+
+</body>
+</html>

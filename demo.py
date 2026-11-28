@@ -161,6 +161,50 @@ def unlisted(slug):
     return {**entry, "name": row["name"]}
 
 
+# Pictures of a prospect's own website (site_shots.py), for /demo/site/<slug>:
+# demo_sites/<template slug>/site.json and its JPEGs.
+SITES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_sites")
+
+
+def site_pictures(template_slug):
+    """The pictured pages of an unlisted template's website, or None: a list
+    of {"label", "url", "desktop": {"file", "width", "height"}, "mobile": …}
+    whose files all exist. None for anything that isn't a prospect demo,
+    so a listed business can't be given a "website" this way."""
+    import json
+    import re
+    entry = template_entry(template_slug)
+    if not entry or is_listed(entry):
+        return None
+    folder = os.path.join(SITES_DIR, template_slug)
+    try:
+        with open(os.path.join(folder, "site.json")) as f:
+            manifest = json.load(f)
+    except (OSError, ValueError):
+        return None
+    pages = []
+    for page in (manifest.get("pages") or [])[:8]:
+        try:
+            views = {v: page[v] for v in ("desktop", "mobile")}
+            ok = all(re.fullmatch(r"\d{1,2}-(desktop|mobile)\.jpg", views[v]["file"])
+                     and os.path.isfile(os.path.join(folder, views[v]["file"]))
+                     and int(views[v]["width"]) > 0 and int(views[v]["height"]) > 0
+                     for v in views)
+        except (KeyError, TypeError, ValueError):
+            ok = False
+        if ok:
+            pages.append({"label": str(page.get("label") or "Page")[:30], **views})
+    return pages or None
+
+
+def picture_path(template_slug, index, view):
+    """The file for one picture, or None: only files site.json lists."""
+    pages = site_pictures(template_slug)
+    if not pages or view not in ("desktop", "mobile") or not 0 <= index < len(pages):
+        return None
+    return os.path.join(SITES_DIR, template_slug, pages[index][view]["file"])
+
+
 def prospect_of(business):
     """{"slug", "site", "name"} when this business is a prospect demo (an
     unlisted template) or a visitor's copy of one; else None. The pages use

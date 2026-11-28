@@ -53,7 +53,7 @@ def analytics_token():
 admin_bp.add_app_template_global(analytics_token, "analytics_token")
 
 
-def policy(script_nonce):
+def policy(script_nonce, framed_by="'none'"):
     # Cloudflare Web Analytics' script and the address it reports to, only
     # when it's switched on (analytics.py): otherwise nothing outside.
     import analytics
@@ -73,7 +73,7 @@ def policy(script_nonce):
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
-        "frame-ancestors 'none'",
+        f"frame-ancestors {framed_by}",
     ])
 
 
@@ -85,9 +85,19 @@ HEADERS = {
 }
 
 
+def allow_own_frame():
+    """This response may be shown in a frame on our own pages, nowhere else:
+    the chat inside the website mockup's widget (/chat/<slug>/embed, framed
+    by /demo/site/<slug>). Every other page keeps frame-ancestors 'none'."""
+    g.framed_by_self = True
+
+
 @admin_bp.after_app_request
 def add_headers(response):
-    response.headers["Content-Security-Policy"] = policy(nonce())
+    own = g.get("framed_by_self", False)
+    response.headers["Content-Security-Policy"] = policy(nonce(), "'self'" if own else "'none'")
+    if own:
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
     for name, value in HEADERS.items():
         response.headers.setdefault(name, value)
     return response
