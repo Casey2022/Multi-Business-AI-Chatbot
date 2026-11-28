@@ -553,7 +553,7 @@ def build_system_prompt(config, channel="sms", mid_booking=False, now=None):
 Business facts:
 - Name: {business['name']}
 - Phone: {business['phone']}{emergency_text}
-- Address: {business['address']}
+- Address: {business.get('address') or 'not stated (give the phone number)'}
 - Hours: {business.get('hours') or 'not stated (give the phone number)'}{holiday_text}
 - Service area: {business.get('service_area', 'N/A')}
 

@@ -102,7 +102,11 @@ def main():
     heading("shared files aren't businesses")
     names = {p.name for p in business_config_paths()}
     check("business_config_paths leaves out personas.yaml and defaults.yaml",
-          not (names & SHARED_FILES) and len(names) == 6, names)
+          # Every seeded business, and nothing else (it said "6" until a
+          # seventh business arrived, 2026-11-27).
+          not (names & SHARED_FILES) and names == {
+              Path(b["config_path"]).name for b in __import__("seed_businesses").BUSINESSES},
+          names)
 
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     for name in FAILED:

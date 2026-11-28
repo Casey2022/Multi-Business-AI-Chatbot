@@ -1,0 +1,653 @@
+# config/dragon_house.yaml — Dragon House Chinese Restaurant
+#
+# DRAFT by site_builder.py from https://www.dragonhousechinesepenfield.com/ (read 2026-11-27T21:50:59+00:00),
+# 2026-11-27. Every value below was found on the website:
+# builds/<slug>/REVIEW.md shows the words each one came from.
+# Not on the website, so left out: opening hours, cancellation rules, booking notice, booking flow, keyword rules.
+# Read REVIEW.md before this goes anywhere.
+business:
+  name: Dragon House Chinese Restaurant
+  slug: dragon_house
+  phone: 585-377-3660
+  service_area: Penfield, NY
+services:
+- carryout and delivery
+- lunch and dinner
+- chef's specials
+menu_enabled: true
+menu:
+- item: beef w. green pepper '(pepper steak)
+  options:
+    regular: 12.95
+  aliases:
+  - beef with green pepper (pepper steak)
+  - beef with green pepper
+  section: Beef
+- item: beef w. chinese vegetable
+  options:
+    regular: 12.95
+  aliases:
+  - beef with chinese vegetable
+  section: Beef
+- item: beef w. snow pea pods
+  options:
+    regular: 12.95
+  aliases:
+  - beef with snow pea pods
+  section: Beef
+- item: beef w. broccoli
+  options:
+    regular: 12.95
+  aliases:
+  - beef with broccoli
+  section: Beef
+- item: beef w. mushrooms
+  options:
+    regular: 12.95
+  aliases:
+  - beef with mushrooms
+  section: Beef
+- item: beef w. mixed vegetables
+  options:
+    regular: 12.95
+  aliases:
+  - beef with mixed vegetables
+  section: Beef
+- item: beef w. oyster sauce
+  options:
+    regular: 12.95
+  aliases:
+  - beef with oyster sauce
+  section: Beef
+- item: mongolian beef
+  options:
+    regular: 12.95
+  section: Beef
+- item: beef w. chinese mushrooms and bamboo shoots
+  options:
+    regular: 12.95
+  aliases:
+  - beef with chinese mushrooms and bamboo shoots
+  section: Beef
+- item: hunan beef
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  section: Beef
+- item: sesame beef
+  options:
+    regular: 13.95
+  section: Beef
+- item: moo shi beef (w. 4 pancakes)
+  options:
+    regular: 12.95
+  aliases:
+  - moo shi beef (with 4 pancakes)
+  - moo shi beef
+  section: Beef
+- item: shredded beef w. garlic sauce
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  aliases:
+  - shredded beef with garlic sauce
+  section: Beef
+- item: sautéed shredded spicy beef
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  section: Beef
+- item: sweet and sour chicken
+  options:
+    regular: 11.95
+  section: Chicken
+- item: chicken with garlic sauce
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Chicken
+- item: moo goo gai fan
+  options:
+    regular: 11.95
+  section: Chicken
+- item: almond chicken
+  options:
+    regular: 11.95
+  section: Chicken
+- item: chicken w. mixed vegetables
+  options:
+    regular: 11.95
+  aliases:
+  - chicken with mixed vegetables
+  section: Chicken
+- item: kung pao chicken
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Chicken
+- item: chicken with broccoli
+  options:
+    regular: 11.95
+  section: Chicken
+- item: boneless chicken
+  options:
+    regular: 11.95
+  section: Chicken
+- item: lemon chicken
+  options:
+    regular: 11.95
+  section: Chicken
+- item: hunan chicken
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Chicken
+- item: hung shao gal kew
+  options:
+    regular: 11.95
+  section: Chicken
+- item: roast chicken
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Chicken
+- item: chicken with snow pea pods
+  options:
+    regular: 11.95
+  section: Chicken
+- item: sliced chicken w. curry sauce
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  aliases:
+  - sliced chicken with curry sauce
+  section: Chicken
+- item: orange chicken
+  options:
+    regular: 12.95
+  section: Chicken
+- item: general tsang's chicken
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Chicken
+- item: chicken with cashew nuts
+  options:
+    regular: 11.95
+  section: Chicken
+- item: moo shi chicken (w. 4 pancakes)
+  options:
+    regular: 11.95
+  aliases:
+  - moo shi chicken (with 4 pancakes)
+  - moo shi chicken
+  section: Chicken
+- item: wor shu duck
+  options:
+    regular: 18.0
+  section: Duck
+- item: roast duck
+  options:
+    regular: 18.0
+  section: Duck
+- item: pecking duck (whole)
+  options:
+    regular: 43.95
+  aliases:
+  - pecking duck
+  section: Duck
+- item: sweet and sour pork
+  options:
+    regular: 11.95
+  section: Pork
+- item: bar-b-q pork w. chinese vegetable
+  options:
+    regular: 11.95
+  aliases:
+  - bar-b-q pork with chinese vegetable
+  section: Pork
+- item: bar-b-q pork w. snow pea pods
+  options:
+    regular: 11.95
+  aliases:
+  - bar-b-q pork with snow pea pods
+  section: Pork
+- item: bar-b-q pork w. bean sprouts
+  options:
+    regular: 11.95
+  aliases:
+  - bar-b-q pork with bean sprouts
+  section: Pork
+- item: moo shi pork (w. 4 pancakes)
+  options:
+    regular: 11.95
+  aliases:
+  - moo shi pork (with 4 pancakes)
+  - moo shi pork
+  section: Pork
+- item: sliced fresh pork w. scallions
+  options:
+    regular: 11.95
+  aliases:
+  - sliced fresh pork with scallions
+  section: Pork
+- item: shredded pork with brown sauce
+  options:
+    regular: 11.95
+  section: Pork
+- item: hunan pork
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Pork
+- item: sliced pork with broccoli
+  options:
+    regular: 11.95
+  section: Pork
+- item: twice cooked pork
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Pork
+- item: shredded pork with garlic sauce
+  options:
+    regular: 11.95
+  notes:
+    regular: hot and spicy
+  section: Pork
+- item: sweet and sour combination (shrimp, chicken, pork)
+  options:
+    regular: 12.95
+  aliases:
+  - sweet and sour combination
+  section: Seafood
+- item: jumbo shrimp w. snow pea pods
+  options:
+    regular: 13.95
+  aliases:
+  - jumbo shrimp with snow pea pods
+  section: Seafood
+- item: sweet and sour shrimp
+  options:
+    regular: 12.95
+  section: Seafood
+- item: jumbo shrimp w. chinese vegetables
+  options:
+    regular: 13.95
+  aliases:
+  - jumbo shrimp with chinese vegetables
+  section: Seafood
+- item: jumbo shrimp w. lobster sauce
+  options:
+    regular: 13.95
+  aliases:
+  - jumbo shrimp with lobster sauce
+  section: Seafood
+- item: shrimp w. mixed vegetables
+  options:
+    regular: 12.95
+  aliases:
+  - shrimp with mixed vegetables
+  section: Seafood
+- item: shrimp w. cashew nuts
+  options:
+    regular: 12.95
+  aliases:
+  - shrimp with cashew nuts
+  section: Seafood
+- item: sauteed shrimp in wine sauce
+  options:
+    regular: 12.95
+  section: Seafood
+- item: diced chicken and shrimp in brown sauce
+  options:
+    regular: 11.95
+  section: Seafood
+- item: happy family
+  options:
+    regular: 12.95
+  section: Seafood
+- item: jumbo shrimp w. curry sauce
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  aliases:
+  - jumbo shrimp with curry sauce
+  section: Seafood
+- item: jumbo shrimp w. garlic sauce
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  aliases:
+  - jumbo shrimp with garlic sauce
+  section: Seafood
+- item: hung shao shrimp
+  options:
+    regular: 11.95
+  section: Seafood
+- item: sautéed shrimp in hot spicy sauce
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  section: Seafood
+- item: kung pau shrimp
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  section: Seafood
+- item: lobster, cantonese style (lobster tails)
+  options:
+    regular: 25.95
+  aliases:
+  - lobster, cantonese style
+  section: Seafood
+- item: spicy lobster, peking style
+  options:
+    regular: 25.95
+  notes:
+    regular: hot and spicy
+  section: Seafood
+- item: sautéed scallops with garlic sauce
+  options:
+    regular: 16.95
+  notes:
+    regular: hot and spicy
+  section: Seafood
+- item: sweet and sour whole fish
+  options:
+    regular: 21.95
+  section: Seafood
+- item: hot braised whole fish
+  options:
+    regular: 21.95
+  notes:
+    regular: hot and spicy
+  section: Seafood
+- item: crispy fish, hunan style (whole fish)
+  options:
+    regular: 21.95
+  notes:
+    regular: hot and spicy
+  aliases:
+  - crispy fish, hunan style
+  section: Seafood
+- item: fish fillets in wine sauce
+  options:
+    regular: 12.95
+  section: Seafood
+- item: fish fillets in garlic sauce
+  options:
+    regular: 12.95
+  notes:
+    regular: hot and spicy
+  section: Seafood
+- item: shrimp egg foo young
+  options:
+    regular: 10.95
+  section: Egg Foo Young
+- item: house special egg foo young
+  options:
+    regular: 10.95
+  section: Egg Foo Young
+- item: chicken egg foo young
+  options:
+    regular: 10.95
+  section: Egg Foo Young
+- item: roast pork egg foo young
+  options:
+    regular: 10.95
+  section: Egg Foo Young
+- item: vegetable egg foo young
+  options:
+    regular: 10.95
+  section: Egg Foo Young
+- item: shrimp lo mein
+  options:
+    regular: 10.95
+  section: Noodles
+- item: beef lo mein
+  options:
+    regular: 10.95
+  section: Noodles
+- item: chicken lo mein
+  options:
+    regular: 10.95
+  section: Noodles
+- item: roast pork lo mein
+  options:
+    regular: 10.95
+  section: Noodles
+- item: lobster lo mein
+  options:
+    regular: 22.95
+  section: Noodles
+- item: house special lo mein
+  options:
+    regular: 11.95
+  section: Noodles
+- item: vegetable lo mein
+  options:
+    regular: 10.95
+  section: Noodles
+- item: subgum chow mein (cantonese style)
+  options:
+    regular: 11.95
+  aliases:
+  - subgum chow mein
+  section: Noodles
+- item: shrimp chow mein (cantonese style)
+  options:
+    regular: 11.95
+  aliases:
+  - shrimp chow mein
+  section: Noodles
+- item: singapore chow mein fun
+  options:
+    regular: 11.95
+  section: Noodles
+- item: phat thai (chicken, beef or pork)
+  options:
+    regular: 11.95
+  aliases:
+  - phat thai
+  section: Noodles
+- item: phat thai with shrimp
+  options:
+    regular: 12.95
+  section: Noodles
+- item: house special chow mein
+  options:
+    pint: 7.95
+    quart: 10.95
+  section: Chow Mein
+- item: shrimp chow mein
+  options:
+    pint: 7.95
+    quart: 10.95
+  section: Chow Mein
+- item: beef chow mein
+  options:
+    pint: 7.95
+    quart: 9.95
+  section: Chow Mein
+- item: chicken chow mein
+  options:
+    pint: 7.95
+    quart: 9.95
+  section: Chow Mein
+- item: roast pork chow mein
+  options:
+    pint: 7.95
+    quart: 9.95
+  section: Chow Mein
+- item: vegetable chow mein
+  options:
+    pint: 7.95
+    quart: 9.95
+  section: Chow Mein
+- item: house special fried rice
+  options:
+    pint: 6.95
+    quart: 10.95
+  section: Fried Rice
+- item: shrimp fried rice
+  options:
+    pint: 6.95
+    quart: 10.95
+  section: Fried Rice
+- item: beef fried rice
+  options:
+    pint: 6.95
+    quart: 9.95
+  section: Fried Rice
+- item: chicken fried rice
+  options:
+    pint: 6.95
+    quart: 9.95
+  section: Fried Rice
+- item: roast pork fried rice
+  options:
+    pint: 6.95
+    quart: 9.95
+  section: Fried Rice
+- item: lobster fried rice
+  options:
+    quart: 24.95
+  section: Fried Rice
+- item: vegetable fried rice
+  options:
+    pint: 6.95
+    quart: 9.95
+  section: Fried Rice
+- item: chinese mushrooms with vegetables
+  options:
+    regular: 10.95
+  section: Vegetables
+- item: sautéed snow pea pods
+  options:
+    regular: 10.95
+  section: Vegetables
+- item: sautéed broccoli
+  options:
+    regular: 10.95
+  section: Vegetables
+- item: subgum vegetable
+  options:
+    regular: 10.95
+  section: Vegetables
+- item: bean curd home made
+  options:
+    regular: 10.95
+  section: Vegetables
+- item: hot bean curd with pork
+  options:
+    regular: 10.95
+  notes:
+    regular: hot and spicy
+  section: Vegetables
+- item: bean curd w. garlic sauce
+  options:
+    regular: 10.95
+  notes:
+    regular: hot and spicy
+  aliases:
+  - bean curd with garlic sauce
+  section: Vegetables
+- item: egg drop soup
+  options:
+    pint: 3.5
+    quart: 6.0
+  section: Soup
+- item: wonton soup
+  options:
+    pint: 3.5
+    quart: 6.0
+  section: Soup
+- item: chicken rice soup
+  options:
+    pint: 3.5
+    quart: 6.0
+  section: Soup
+- item: chicken or roast pork noodle soup
+  options:
+    pint: 3.5
+    quart: 6.0
+  section: Soup
+- item: chinese vegetable soup
+  options:
+    pint: 3.5
+    quart: 6.0
+  section: Soup
+- item: hot and sour soup
+  options:
+    pint: 3.5
+    quart: 6.0
+  notes:
+    pint: hot and spicy
+    quart: hot and spicy
+  section: Soup
+- item: shrimp with sizzling rice soup (for 2)
+  options:
+    quart: 8.95
+  aliases:
+  - shrimp with sizzling rice soup
+  section: Soup
+- item: subgum wonton soup (for 2)
+  options:
+    quart: 9.95
+  aliases:
+  - subgum wonton soup
+  section: Soup
+- item: mixed seafood soup (for 2)
+  options:
+    quart: 9.95
+  aliases:
+  - mixed seafood soup
+  section: Soup
+- item: pork, chicken and shrimp noodle soup
+  options:
+    quart: 9.95
+  section: Soup
+- item: bean curd w. vegetables soup (for 2)
+  options:
+    quart: 7.95
+  aliases:
+  - bean curd with vegetables soup (for 2)
+  - bean curd with vegetables soup
+  section: Soup
+bot:
+  persona_preset: warm
+  words:
+    who: customer
+    offer: food
+    never_invent: hours, ingredients, allergens, or policies you don't see here.
+  guardrails:
+    universal:
+    - rule: facts_only
+    # Added in review (2026-11-27), as Crosstown has them: the website says
+    # nothing about allergens or changing an order.
+    - |
+      Never apply a fact from one item to a different item — prices and
+      sizes are item-specific.
+      Never confirm that an item is free of an allergen. Point them to
+      {phone} to speak to the kitchen.
+      You cannot cancel, modify, or look up existing orders. If a
+      customer asks to cancel or change an order, tell them to call
+      {phone} — never confirm a cancellation or change yourself.
+    - rule: unsure
+    - rule: no_engaging

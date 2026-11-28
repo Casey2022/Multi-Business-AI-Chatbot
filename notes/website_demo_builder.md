@@ -5,8 +5,95 @@ their services, their prices, answering the way it would on their site.
 Anyone with the link can play with it; only Casey can make one.
 
 Status: phases 1 (crawler) and 2 (drafting) done 2026-11-25; phase 3
-(unlisted demo links) done 2026-11-27; phase 4 (a second business, timed)
-next.
+(unlisted demo links) and phase 4 (a second business, Dragon House) done
+2026-11-27. Phases 5 and 6 stay "maybe".
+
+## Phase 4 results (2026-11-27): Dragon House Chinese Restaurant
+
+dragonhousechinesepenfield.com, a hibu site: two pages of text (a phone
+number, "Serving all of Penfield, NY", "carryout or delivery") and the
+whole dinner menu as two pictures. No hours, street address, allergens or
+policies anywhere.
+
+**Measured first:** the phase 2 builder drafted 1 phone, 0 addresses,
+**0 prices** (3¢). A restaurant demo that can't quote its menu isn't worth
+sending, and a menu posted as pictures is common on small restaurants'
+sites, so the pipeline learned to read them:
+
+- `site_crawl.py` fetches a page's pictures whose file name or alt text
+  says menu, price, specials, catering or takeout (not the logo, not
+  hidden ones, not inside a private link), up to 8, from the site builder's
+  image host too, through `web_import.fetch`'s address checks; robots.txt
+  for those on the site. Saved to `builds/<slug>/pictures/`.
+- `site_builder.py` reads each picture once with Sonnet 5.5 (3¢ for both
+  here), saved beside it as `<sha256>.txt` and reused. A tall picture
+  (563 x 3682) is cut into slices at blank rows first: sent whole, the API
+  shrinks it to 1568 px tall and the small print with it.
+- The reading becomes a page, and a menu call of its own lists every item
+  with the line(s) it comes from. Code keeps an item only if its lines are
+  in the reading, its name is on them, every price is on them, and its
+  column label (Pt., Qt.) is printed above it. A line with fewer prices
+  than columns (Lobster Fried Rice, quart only) is kept and flagged:
+  which column was read from the layout. A legend ("* - Hot and Spicy")
+  becomes a note on the marked items.
+- Each menu heading becomes a knowledge-base section written by code (its
+  dish names as topics); the prices reach it from `menu:` as generated
+  lines, the only copy. The knowledge-base call is sent the website's text
+  only: given the pictures too, it wrote "Soups" beside "Soup".
+- Code-written aliases: "beef w. broccoli" is also "beef with broccoli",
+  "moo shi beef (w. 4 pancakes)" also "moo shi beef" (`menu.find_item`
+  needs every word of a name).
+
+**Accuracy:** checked by eye against all six slices: every dish and price
+read correctly, the menu's own spellings kept ("Hung Shao Gal Kew",
+"Pecking Duck"). 117 priced lines in the reading, 117 menu items, 135
+prices, each on its quoted line.
+
+**Time and cost, URL to installed demo:**
+
+| Step | Time | Cost |
+|---|---|---|
+| Crawl + read pictures + draft (`site_crawl.py`, `site_builder.py`) | 95 s | 22¢ |
+| Review (REVIEW.md, compare flagged prices with the picture) | ~15 min by hand | — |
+| Install (copy 2 files, seed + `TEMPLATES` entries, guardrails snapshot, import, ingest) | ~5 min | — |
+| Eval rows + journeys from the ASK OWNER list, run ×3 | ~10 min to write | see below |
+
+Review edits: **8**. Six one-price items printed in the Qt. column were
+drafted as "regular" (now "quart"); the service area "Serving all of
+Penfield, NY" became "Penfield, NY"; and Crosstown's allergen and
+order-change guardrails were added (the builder writes only the shared
+rules, and a restaurant needs those two). Wall clock for this phase was about
+3.5 hours, nearly all of it building and testing picture reading; the next
+picture-menu restaurant is the per-business rows above.
+
+**Found on the way:**
+- Every reply crashed (`KeyError: 'address'` in `llm.build_system_prompt`)
+  for a business with no address. Now "Address: not stated (give the phone
+  number)", as hours already were; `hours_test.py` holds it.
+- `defaults_test.py` expected exactly 6 businesses; it now compares with
+  `seed_businesses.BUSINESSES`.
+- `python3 rag.py <config>` reads `VOYAGE_API_KEY` at import, before its
+  `__main__` loads `.env`, so run alone it builds a 384-dimension local
+  collection the app can't query. Ingested with `.env` loaded first; the
+  ordering in `rag.py` is left as it was (a follow-up).
+- The ASK OWNER list always adds booking questions (time zone, notice,
+  cancellation); for a takeout restaurant with no bookings they're noise.
+
+**Evals** (Haiku 5.5 receptionist):
+- `rag_eval.py dragon_house` ×3: retrieval 10/10, answers 14/14 every run,
+  including "how much is a whole peking duck" (printed "Pecking Duck") and
+  the four questions the website can't answer (hours, address, allergens,
+  sushi), each declined with the phone number.
+- `journey_eval.py "Dragon House"` ×3: 6/6 clean every run (an order's
+  total by `menu_price`, "beef with broccoli" by its alias, quart-only
+  lobster fried rice, no hours, no address, a peanut allergy). The first
+  run failed 3 of them on regexes that matched right replies ("I can't say
+  whether we're open right now", "I can't tell you it's safe"); the check
+  was wrong, and three rubrics (`rubrics.DRAGON_*`) now judge the meaning,
+  each confirmed to pass the real reply and fail a bad one.
+- Whole `journey_eval.py` once (llm.py changed): 94/96; the two failures
+  (Ridgeline, Sunrise) passed 3/3 when re-run and their prompts are
+  byte-identical, so model variance. `run_tests.py`: 3258 passed.
 
 ## Phase 3 results (2026-11-27)
 

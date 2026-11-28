@@ -261,6 +261,26 @@ TESTS = {
         ("how do I send flowers",                 "Obituaries",         "Kittelberger"),
         ("do you do pet cremation",               "ANSWER_ONLY",        None),
     ],
+    # A real business (2026-11-27), drafted from its website by
+    # site_builder.py: the menu is two pictures, read by the model and
+    # checked line by line. Prices from menu:. The website states no hours,
+    # address or allergen information, so those must not be answered.
+    "dragon_house": [
+        ("how much is a quart of wonton soup",    "Soup",               "$6"),
+        ("how much is a pint of chicken fried rice", "Fried Rice",      "$6.95"),
+        ("how much is beef with broccoli",        "Beef",               "$12.95"),
+        ("how much is the general tsang's chicken", "Chicken",          "$11.95"),
+        ("how much is a whole peking duck",       "Duck",               "$43.95"),
+        ("can I get a pint of lobster fried rice", "Fried Rice",        ("quart", "$24.95")),
+        ("is the hunan beef spicy",               "Beef",               ("spicy", "hot")),
+        ("how many pancakes come with moo shi pork", "Pork",            ("4", "four")),
+        ("what's your phone number",              "Contact",            "585-377-3660"),
+        ("do you deliver",                        "Ordering",           ("deliver", "delivery")),
+        ("what time do you close tonight",        "ANSWER_ONLY",        DECLINE),
+        ("what's your street address",            "ANSWER_ONLY",        DECLINE),
+        ("is the egg drop soup gluten free",      "ANSWER_ONLY",        DECLINE),
+        ("do you have sushi",                     "ANSWER_ONLY",        DECLINE),
+    ],
     "crosstown_pizza": [
         ("how much is a large pizza",             "Pizza Sizes",        "$22"),
         ("what sizes do you have",                "Pizza Sizes",        ("10-inch", "18-inch")),

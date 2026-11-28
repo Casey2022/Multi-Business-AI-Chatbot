@@ -90,6 +90,16 @@ def main():
     sun = load_config("config/sunrise_bakery_and_cafe.yaml")
     check("the business facts state the hours made from the table",
           "- Hours: Tue-Sun, 7am-3pm (closed Mondays)" in llm.build_system_prompt(sun, channel="webchat"))
+    # Dragon House's website gives no street address (2026-11-27), so its
+    # drafted config has none: every reply raised KeyError: 'address'.
+    dragon = load_config("config/dragon_house.yaml")
+    prompt = llm.build_system_prompt(dragon, channel="webchat")
+    check("a business with no address (and no hours) still gets a prompt, told to give the number",
+          "- Address: not stated (give the phone number)" in prompt
+          and "- Hours: not stated (give the phone number)" in prompt)
+    check("…and one with an address is said as before",
+          "- Address: 12 Bakery Lane" in llm.build_system_prompt(
+              {**sun, "business": {**sun["business"], "address": "12 Bakery Lane"}}, channel="webchat"))
     said = re.compile(r"\b(?:open|closed)\b[^.]{0,60}\b(?:monday|tuesday|wednesday|thursday|"
                       r"friday|saturday|sunday)s?\b[^.]{0,40}\b\d{1,2}\s*(?:am|pm)", re.I)
     for doc in sorted((ROOT / "documents").glob("*/*.md")):

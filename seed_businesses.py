@@ -70,6 +70,16 @@ BUSINESSES = [
         "twilio_number":  None,
         "config_path":    "config/miller_funeral.yaml",
     },
+
+    # A real business, drafted from its website by site_builder.py
+    # (2026-11-27, notes/website_demo_builder.md phase 4): a prospect demo,
+    # unlisted (demo.TEMPLATES), shared by /demo/b/dragon_house.
+    {
+        "name":           "Dragon House Chinese Restaurant",
+        "slug":           "dragon_house",
+        "twilio_number":  None,
+        "config_path":    "config/dragon_house.yaml",
+    },
 ]
 
 

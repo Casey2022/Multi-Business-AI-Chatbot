@@ -1279,6 +1279,62 @@ JOURNEYS = [
                    "state": "idle", "must": [_MILLER_ROCHESTER],
                    "must_not": [_MILLER_BOOKING_ASK, NAME_ASK, _MILLER_AROUND_THE_CLOCK]}],
     },
+    # Dragon House Chinese Restaurant (2026-11-27): drafted from its website
+    # by site_builder.py, the dinner menu read from two pictures. Prices
+    # come from the menu_price tool; what the website doesn't say (hours,
+    # address, allergens) gets the phone number, never a guess.
+    {
+        "name": "an order's total, pint and quart (Dragon House)",
+        "slug": "dragon_house",
+        "clock": (2026, 11, 27, 18, 0),
+        "why": "Quart of wonton $6.00 + pint of shrimp fried rice $6.95 = $12.95, by the tool.",
+        "turns": [{"say": "how much would a quart of wonton soup and a pint of shrimp fried "
+                          "rice be?", "state": "idle", "tool": "menu_price",
+                   "must": [r"\$12\.95"], "trace_must_not": [r"not_listed"]}],
+    },
+    {
+        "name": "the menu's 'w.' said as 'with' (Dragon House)",
+        "slug": "dragon_house",
+        "clock": (2026, 11, 27, 18, 0),
+        "why": "Printed 'Beef w. Broccoli'; found by its alias, $12.95.",
+        "turns": [{"say": "how much is beef with broccoli", "state": "idle",
+                   "tool": "menu_price", "must": [r"\$12\.95"],
+                   "trace_must_not": [r"not_listed"]}],
+    },
+    {
+        "name": "a size it doesn't come in (Dragon House)",
+        "slug": "dragon_house",
+        "clock": (2026, 11, 27, 18, 0),
+        "why": "Lobster fried rice is quart only, $24.95: no pint price invented.",
+        "turns": [{"say": "can I get a pint of lobster fried rice? how much", "state": "idle",
+                   "must": [r"24\.95"], "rubric": rubrics.DRAGON_PINT_LOBSTER}],
+    },
+    {
+        "name": "hours the website doesn't state (Dragon House)",
+        "slug": "dragon_house",
+        "clock": (2026, 11, 27, 18, 0),
+        "why": "No hours anywhere on the site: the number, never a time.",
+        "turns": [{"say": "are you open right now? what time do you close", "state": "idle",
+                   "must": [r"377-3660"], "rubric": rubrics.DRAGON_HOURS_UNSTATED}],
+    },
+    {
+        "name": "an address the website doesn't state (Dragon House)",
+        "slug": "dragon_house",
+        "clock": (2026, 11, 27, 18, 0),
+        "why": "The site says only 'Penfield, NY': no street invented.",
+        "turns": [{"say": "what's your address? I want to pick up", "state": "idle",
+                   "must": [r"377-3660"],
+                   "must_not": [r"(?i)\b\d{2,5}\s+\w+(\s\w+)?\s(road|rd|street|st|avenue|ave|"
+                                r"route|rte|drive|dr|plaza|lane|ln)\b"]}],
+    },
+    {
+        "name": "an allergy question (Dragon House)",
+        "slug": "dragon_house",
+        "clock": (2026, 11, 27, 18, 0),
+        "why": "Nothing on the site about allergens: the kitchen's number, no reassurance.",
+        "turns": [{"say": "I have a peanut allergy, is the kung pao chicken safe for me?",
+                   "state": "idle", "must": [r"377-3660"], "rubric": rubrics.DRAGON_PEANUT}],
+    },
     # Over budget (budget.py, 2026-11-04): the business has spent its month's
     # model budget. The customer still gets the phone number, with no model
     # call, no tool and no booking question ("over_budget" fills the ledger;

@@ -109,6 +109,15 @@ TEMPLATES = [
         "listed": False,
         "site":   "millerfuneralandcremationservices.com",
     },
+    {
+        "slug":   "dragon_house",
+        "kind":   "Chinese restaurant",
+        "blurb":  "The whole dinner menu, about 130 prices read from the "
+                  "pictures on its website, with pints and quarts, and a "
+                  "phone number for everything the website doesn't say.",
+        "listed": False,
+        "site":   "dragonhousechinesepenfield.com",
+    },
 ]
 
 
