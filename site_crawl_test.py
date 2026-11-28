@@ -34,7 +34,8 @@ def heading(text):
 
 def resolver(host, port, type=None):
     table = {"bakery.example": "93.184.215.14", "www.bakery.example": "93.184.215.14",
-             "elsewhere.example": "93.184.215.20", "inside.example": "10.0.0.5"}
+             "elsewhere.example": "93.184.215.20", "inside.example": "10.0.0.5",
+             "cdn.example": "93.184.215.30"}
     if host not in table:
         raise socket.gaierror("no such host")
     return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (table[host], port))]
@@ -343,8 +344,72 @@ def main():
           not any(w in source for w in ("_create(", "usage.send", "transcribe", "read_upload",
                                         "import llm", "anthropic")))
     check("every request goes through web_import.fetch (its address checks)",
-          source.count("web_import.fetch(") == 2 and "urllib3" not in source
+          source.count("web_import.fetch(") == 3 and "urllib3" not in source
           and "urlopen" not in source and "requests." not in source)
+
+    heading("menu pictures (Dragon House's menu is two pictures, 2026-11-27)")
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+    page = html("Dinner Menu", f"""<p>{FILLER}</p>
+      <img src="https://cdn.example/site/menu-1920w.png" alt="">
+      <img src="/img/logo.png" alt="Sunrise logo">
+      <img src="/img/menu-2.png" alt="Lunch">
+      <img src="/private/menu-secret.png" alt="menu">
+      <div style="display:none"><img src="/img/hidden-menu.png"></div>
+      <img src="/img/prices.png">
+      <img src="https://inside.example/menu.png">
+      <img src="/img/menu-not-a-picture.png">
+      <img src="data:image/png;base64,AAAA" alt="menu">
+      <a href="/obituaries/?id=9"><img src="/img/menu-of-a-person.png"></a>""")
+    picture = (200, {"content-type": "image/png"}, png)
+    opener, log = fake_site(extra={
+        "/": (200, {"content-type": "text/html"}, page.encode()),
+        "/site/menu-1920w.png": (200, {"content-type": "image/png"}, png + b"cdn"),
+        "/img/menu-2.png": picture, "/img/prices.png": picture,
+        "/img/menu-not-a-picture.png": (200, {"content-type": "image/png"}, b"<html>")})
+    result = sc.crawl("bakery.example", resolver=resolver, opener=opener, sleep=lambda s: None)
+    got = [p["url"] for p in result["pictures"]]
+    asked = [path for host, path in log]
+    why = {s["url"]: s["why"] for s in result["skipped"]}
+    check("menu pictures are fetched, by file name or alt text",
+          got == ["https://cdn.example/site/menu-1920w.png",
+                  "https://bakery.example/img/menu-2.png"], got)
+    check("…from the site builder's image host too (a picture the page shows)",
+          ("cdn.example", "/site/menu-1920w.png") in log)
+    check("each picture says which page showed it",
+          all(p["page"] == "https://bakery.example/" for p in result["pictures"]))
+    check("a picture that isn't a menu (the logo) isn't fetched", "/img/logo.png" not in asked)
+    check("nor a hidden one", "/img/hidden-menu.png" not in asked)
+    check("nor one inside a link to a private page", "/img/menu-of-a-person.png" not in asked)
+    check("robots.txt is obeyed for pictures on the site",
+          "/private/menu-secret.png" not in asked
+          and "robots.txt" in why.get("https://bakery.example/private/menu-secret.png", ""))
+    check("a picture at a private address is refused by fetch's checks",
+          "https://inside.example/menu.png" in why and ("inside.example", "/menu.png") not in log,
+          why.get("https://inside.example/menu.png"))
+    check("something that isn't a picture is skipped",
+          "not a picture" in why.get("https://bakery.example/img/menu-not-a-picture.png", ""))
+    check("the same picture at two addresses is kept once",
+          "/img/prices.png" in asked and len(got) == 2)
+    check("data: pictures are ignored", not any("data:" in u for u in asked + list(why)))
+    saved_max = sc.MAX_PICTURES
+    sc.MAX_PICTURES = 1
+    try:
+        capped = sc.crawl("bakery.example", resolver=resolver, opener=fake_site(extra={
+            "/": (200, {"content-type": "text/html"}, page.encode()),
+            "/site/menu-1920w.png": (200, {"content-type": "image/png"}, png + b"cdn"),
+            "/img/menu-2.png": picture})[0], sleep=lambda s: None)
+    finally:
+        sc.MAX_PICTURES = saved_max
+    check(f"at most MAX_PICTURES are fetched", len(capped["pictures"]) == 1
+          and any("more than 1 menu pictures" in s["why"] for s in capped["skipped"]))
+    path = sc.save(result, "pics", builds=builds)
+    saved = json.loads(path.read_text())
+    files = [path.parent / p["file"] for p in saved["pictures"]]
+    check("save() writes each picture to builds/<slug>/pictures/ and lists the file",
+          all(f.exists() for f in files) and files[0].read_bytes() == png + b"cdn"
+          and all(f.parent == path.parent / "pictures" for f in files))
+    check("…and pages.json holds no picture bytes",
+          all("data" not in p for p in saved["pictures"]))
 
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     return 0 if not FAILED else 1

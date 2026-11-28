@@ -466,6 +466,169 @@ def main():
     check("REVIEW.md tells Casey to write the urgent rules by hand",
           "Write the urgent-path rules" in sb.review_text(d5, "t", []))
 
+    heading("menu pictures (Dragon House's menu is two pictures, 2026-11-27)")
+    picture = {"url": "https://cdn.example/menu.png", "title": f"Menu picture on {SITE}/menu",
+               "how": "picture", "page": SITE + "/menu", "text": "\n".join([
+                   "Soup", "Pt. Qt.", "Egg Drop Soup $3.50 $6.00", "Hot and Sour Soup * $3.50 $6.00",
+                   "Shrimp with Sizzling Rice Soup (for 2) $8.95",
+                   "Beef", "Portion", "Beef w. Broccoli $12.95", "Moo Shi Beef (w. 4 Pancakes) $12.95",
+                   "Phat Thai (Chicken, Beef or Pork) $11.95", "(or Shrimp) $12.95",
+                   "Duck", "Roast Duck $18.00", "Bread", "Garlic Bread $4.00", "* - Hot and Spicy"])}
+
+    def item(name, lines, labels, prices, section, marks=()):
+        return {"item": name, "lines": lines, "labels_line": labels, "section": section,
+                "marks": list(marks), "prices": [{"label": l, "option": o, "price": v}
+                                                 for l, o, v in prices]}
+    menu_reply = {"legend": [{"mark": "*", "means": "Hot and Spicy", "line": "* - Hot and Spicy"},
+                             {"mark": "(for 2)", "means": "serves two",
+                              "line": "(for 2) - serves two"}],
+                  "items": [
+        item("Egg Drop Soup", ["Egg Drop Soup $3.50 $6.00"], "Pt. Qt.",
+             [("Pt.", "pint", 3.5), ("Qt.", "quart", 6.0)], "Soup"),
+        item("Hot and Sour Soup *", ["Hot and Sour Soup * $3.50 $6.00"], "Pt. Qt.",
+             [("Pt.", "pint", 3.5), ("Cup", "cup", 6.0)], "Soup", marks=["*", "†"]),
+        item("Shrimp with Sizzling Rice Soup (for 2)", ["Shrimp with Sizzling Rice Soup (for 2) $8.95"],
+             "Pt. Qt.", [("Qt.", "quart", 8.95)], "Soup", marks=["(for 2)"]),
+        item("Beef w. Broccoli", ["Beef w. Broccoli $12.95"], "Portion",
+             [("Portion", "regular", 12.95)], "Beef"),
+        item("Beef w. Broccoli", ["Beef w. Broccoli $12.95"], "Portion",
+             [("Portion", "regular", 12.95)], "Beef"),
+        item("Moo Shi Beef", ["Moo Shi Beef (w. 4 Pancakes) $12.95"], "Portion",
+             [("Portion", "regular", 13.95)], "Beef"),
+        item("Phat Thai with shrimp", ["Phat Thai (Chicken, Beef or Pork) $11.95", "(or Shrimp) $12.95"],
+             "Portion", [("Portion", "regular", 12.95)], "Beef"),
+        item("General Tso's Chicken", ["General Tso's Chicken $11.95"], "",
+             [("", "regular", 11.95)], "Chicken"),
+        item("Peking Duck", ["Roast Duck $18.00"], "", [("", "regular", 18.0)], "Duck"),
+        item("Roast Duck", ["Roast Duck $18.00"], "Small Large", [("", "regular", 18.0)], "Duck"),
+        item("Roast Duck", ["Roast Duck $18.00"], "", [("", "regular", 18.0)], "Chef's Specials"),
+        item("Garlic Bread", ["Garlic Bread $4.00"], "", [("", "regular", 4.0)], "Bread"),
+    ]}
+    facts = facts_reply()
+    facts["prices"].append({"item": "egg drop soup", "option": "pint", "price": 3.5,
+                            "quote": "Egg Drop Soup $3.50 $6.00", "url": picture["url"]})
+    asker = Asker(sections_reply(), facts, menu_reply)
+    d = sb.draft(CRAWL, asker=asker, pictures=[picture], picture_cost=1000)
+    pics = [p for p in d["facts"]["prices"] if p.get("from_picture")]
+    by = {(p["item"], p["option"]): p for p in pics}
+    dropped = {(x["where"], x["why"]) for x in d["dropped"]}
+    check("the knowledge-base call isn't sent the menu pictures (the dishes would be twice)",
+          "Egg Drop Soup" not in asker.sent[0][0] and "Sourdough" in asker.sent[0][0])
+    check("the facts call is (a picture may state the hours)", "Egg Drop Soup" in asker.sent[1][0])
+    check("the menu call is sent the pictures only",
+          "Egg Drop Soup" in asker.sent[2][0] and "Sourdough" not in asker.sent[2][0])
+    check("a price under every column, in order: kept, from the picture, not flagged",
+          by.get(("egg drop soup", "pint"), {}).get("price") == 3.5
+          and by.get(("egg drop soup", "quart"), {}).get("price") == 6.0
+          and not by[("egg drop soup", "quart")]["by_position"]
+          and by[("egg drop soup", "quart")]["url"] == picture["url"])
+    check("the facts call's price from a picture isn't kept as well",
+          sum(1 for p in d["facts"]["prices"] if p["item"] == "egg drop soup") == 2)
+    check("one price under two columns: kept, flagged as read from the layout",
+          by.get(("shrimp with sizzling rice soup (for 2)", "quart"), {}).get("by_position") is True)
+    check("a price under a column label that isn't printed is dropped",
+          ("hot and sour soup", "cup") not in by and ("hot and sour soup", "pint") in by
+          and any("column label" in why for w, why in dropped if "Hot and Sour" in w))
+    check("a mark in the legend becomes a note; one whose legend line isn't there doesn't",
+          by[("hot and sour soup", "pint")]["note"] == "hot and spicy"
+          and by[("shrimp with sizzling rice soup (for 2)", "quart")]["note"] == "")
+    check("a price not on its line is dropped",
+          not any(i == "moo shi beef" for i, _ in by)
+          and any("price isn't on its line" in why for w, why in dropped))
+    check("a variant on the next line is kept, quoting both lines",
+          by.get(("phat thai with shrimp", "regular"), {}).get("price") == 12.95
+          and len(by[("phat thai with shrimp", "regular")]["quotes"]) == 2)
+    check("an item whose line isn't in the reading is dropped",
+          not any("tso" in i for i, _ in by)
+          and any("isn't in what was read" in why for w, why in dropped if "Tso" in w))
+    check("an item whose name isn't on its line is dropped",
+          not any(i == "peking duck" for i, _ in by)
+          and any("name isn't on its line" in why for w, why in dropped if "Peking" in w))
+    check("column labels that aren't above it: dropped",
+          any("column labels aren't above it" in why for w, why in dropped if "Roast Duck" in w))
+    check("the same item twice is kept once",
+          sum(1 for p in pics if p["item"] == "beef w. broccoli") == 1)
+    check("a heading that isn't above the item becomes 'Menu'",
+          by.get(("roast duck", "regular"), {}).get("section") == "Menu")
+    titles = [s["title"] for s in d["menu_sections"]]
+    check("a section per menu heading, written by code",
+          {"Soup", "Beef", "Menu"} <= set(titles), titles)
+    check("…renamed when the knowledge base already has that title ('Bread')",
+          "Bread Menu" in titles and by[("garlic bread", "regular")]["section"] == "Bread Menu")
+    check("the pictures' reading is part of the cost", d["cost_micros"] == 3 * 12345 + 1000)
+    check("'w.' and bracketed parts become aliases",
+          sb.aliases_for("beef w. broccoli") == ["beef with broccoli"]
+          and sb.aliases_for("moo shi beef (w. 4 pancakes)")
+          == ["moo shi beef (with 4 pancakes)", "moo shi beef"]
+          and sb.aliases_for("egg drop soup") == [])
+    files = sb.write(d, "picture_test", builds=builds)
+    cfg = yaml.safe_load(files["config"].read_text())
+    entry = next(e for e in cfg["menu"] if e["item"] == "beef w. broccoli")
+    import menu as menu_mod
+    check("the config's menu has the item with its alias, under its section",
+          entry["aliases"] == ["beef with broccoli"] and entry["section"] == "Beef"
+          and menu_mod.find_item("beef with broccoli", cfg)["item"] == "beef w. broccoli")
+    check("…and options pint and quart", next(e for e in cfg["menu"] if e["item"] == "egg drop soup")
+          ["options"] == {"pint": 3.5, "quart": 6.0})
+    check("the config check finds nothing broken",
+          not [x for x in files["problems"] if x["level"] == "broken"], files["problems"])
+    docs = files["documents"].read_text()
+    check("each menu heading is a knowledge-base section with its dishes as topics",
+          "## Soup (Topics:" in docs and "egg drop soup" in docs.split("## Soup (Topics:")[1])
+    review = files["review"].read_text()
+    check("REVIEW.md lists the pictures to compare, and the flagged column",
+          "Prices read from a menu picture" in review and picture["url"] in review
+          and "shrimp with sizzling rice soup (for 2), quart $8.95" in review)
+
+    heading("reading a picture")
+    from PIL import Image
+    import io
+    image = Image.new("RGB", (300, 2500), "white")
+    for top in (100, 950, 1940):                 # "lines of text" across the cut points
+        image.paste((0, 0, 0), (20, top, 280, top + 60))
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    slices = [Image.open(io.BytesIO(b)) for b in sb.tiles(buffer.getvalue())]
+    edges, y = [], 0
+    for sl in slices:
+        y += sl.height
+        edges.append(y)
+    check("a tall picture is cut into slices no taller than TILE_HEIGHT",
+          all(sl.height <= sb.TILE_HEIGHT for sl in slices) and edges[-1] == 2500, edges)
+    check("…never through a line of text",
+          not any(top <= e < top + 60 for e in edges for top in (100, 950, 1940)), edges)
+    wide = Image.new("RGB", (3000, 400), "white")
+    buffer = io.BytesIO()
+    wide.save(buffer, "PNG")
+    check("a wide picture is narrowed to MAX_TILE_WIDTH",
+          Image.open(io.BytesIO(sb.tiles(buffer.getvalue())[0])).width == sb.MAX_TILE_WIDTH)
+
+    folder = builds / "pics"
+    (folder / "pictures").mkdir(parents=True, exist_ok=True)
+    small = io.BytesIO()
+    Image.new("RGB", (50, 50), "white").save(small, "PNG")
+    (folder / "pictures" / "a.png").write_bytes(small.getvalue())
+    (folder / "pictures" / "b.png").write_bytes(small.getvalue())
+    crawl = {"pictures": [{"url": "https://cdn.example/a.png", "page": SITE + "/menu",
+                           "file": "pictures/a.png"},
+                          {"url": "https://cdn.example/b.png", "page": SITE + "/menu",
+                           "file": "pictures/b.png"},
+                          {"url": "https://cdn.example/gone.png", "page": SITE + "/menu",
+                           "file": "pictures/gone.png"}]}
+    calls = []
+
+    def reader(slices, name):
+        calls.append(name)
+        return ("Egg Drop Soup $3.50" if len(calls) == 1 else ""), 500
+    pages, cost = sb.picture_pages(crawl, folder, "Test Bakery", reader=reader)
+    check("each picture is read once, and one with no text is no page",
+          len(calls) == 2 and [p["url"] for p in pages] == ["https://cdn.example/a.png"]
+          and cost == 1000 and pages[0]["how"] == "picture")
+    again, cost = sb.picture_pages(crawl, folder, "Test Bakery", reader=reader)
+    check("a reading is saved beside the picture and reused (no second payment)",
+          len(calls) == 2 and cost == 0 and again == pages
+          and (folder / "pictures" / "a.txt").read_text() == "Egg Drop Soup $3.50")
+
     heading("when it can't be drafted")
     try:
         sb.draft({"pages": []}, asker=Asker())
@@ -508,7 +671,10 @@ def main():
     source = (ROOT / "site_builder.py").read_text()
     check("the builder never writes into config/ or documents/ itself",
           'ROOT / "config" / "personas.yaml"' in source
-          and "write_text" not in source.split("def write(")[0])
+          # One write before write(): a picture's reading, saved beside the
+          # picture in builds/<slug>/pictures/ (picture_pages).
+          and source.split("def write(")[0].count("write_text") == 1
+          and "saved.write_text(text)" in source.split("def write(")[0])
 
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     return 0 if not FAILED else 1

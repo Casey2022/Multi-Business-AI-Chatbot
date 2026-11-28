@@ -76,6 +76,12 @@ SKIP_PATHS = re.compile(
 # (seen on Miller's site, 2026-11-25: each one a link from the home page) or
 # a guestbook. Never read, so no one's name or death reaches a demo.
 PRIVATE_PATHS = re.compile(r"obituar|tribute|condolence|guestbook|guest-book|memorial-wall", re.I)
+# A picture of the menu or price list, by its file name or its alt text
+# ("menu-1920w.png" on Dragon House's site, 2026-11-27: the whole dinner menu
+# is two pictures, and the page's text has no prices at all). Read by the
+# model in site_builder.py; the crawler only fetches them.
+MENU_PICTURE = re.compile(r"menu|price|special|catering|takeout|take-out", re.I)
+MAX_PICTURES = 8
 TRACKING_QUERY = re.compile(r"^(utm_\w+|fbclid|gclid|mc_cid|mc_eid|ref|replytocom)$", re.I)
 
 # Words in a link's text or address, and how much a receptionist needs that
@@ -166,6 +172,7 @@ class _PageWithLinks(web_import._PageText):
     def __init__(self):
         super().__init__()
         self.links = []
+        self.pictures = []                      # [(src, alt)] of visible menu pictures
         self._anchor = None                     # [href, words] while inside a visible <a>
         self._private = False                   # inside a link to a private page
 
@@ -186,6 +193,11 @@ class _PageWithLinks(web_import._PageText):
         super().handle_starttag(tag, attrs)
         if self._skipping() or self._hiding():
             return
+        if tag == "img":
+            src = (a.get("src") or a.get("data-src") or "").strip()
+            name = urlsplit(src).path.rsplit("/", 1)[-1]
+            if src and not src.startswith("data:") and MENU_PICTURE.search(f"{name} {a.get('alt', '')}"):
+                self.pictures.append((src, " ".join(a.get("alt", "").split())))
         if tag == "a" and a.get("href", "").strip():
             self._anchor = [a["href"].strip(), []]
         elif tag == "img" and self._anchor is not None and a.get("alt"):
@@ -206,7 +218,8 @@ class _PageWithLinks(web_import._PageText):
 
 
 def read_html(html):
-    """(visible text, number of hidden runs, title, [(href, link words)])."""
+    """(visible text, number of hidden runs, title, [(href, link words)],
+    [(src, alt)] of visible pictures that look like a menu)."""
     parser = _PageWithLinks()
     try:
         parser.feed(html)
@@ -215,7 +228,7 @@ def read_html(html):
         log.info("HTML parsing stopped early: %s", type(e).__name__)
     parser._end_anchor()
     text, hidden, title = parser.result()
-    return text, len(set(hidden)), title, parser.links
+    return text, len(set(hidden)), title, parser.links, parser.pictures
 
 
 def enough_text(text):
@@ -250,8 +263,8 @@ def allowed(rules, url):
 # ---------------------------------------------------------------------------
 
 def _read_body(got):
-    """(text, how, hidden run count, title, links, note) for a fetched page,
-    or a str: the reason it wasn't read."""
+    """(text, how, hidden run count, title, links, note, pictures) for a
+    fetched page, or a str: the reason it wasn't read."""
     import photo_import
     body, media = got["body"], got["type"]
     if photo_import.sniff_pdf(body) or media == "application/pdf":
@@ -262,23 +275,25 @@ def _read_body(got):
             return "a PDF whose pages are pictures (reading it needs the model)"
         note = (f"{len(contents['scan_pages'])} page(s) are pictures and weren't read"
                 if contents["scan_pages"] else "")
-        return contents["text"], "pdf_text", len(contents["hidden"]), "", [], note
+        return contents["text"], "pdf_text", len(contents["hidden"]), "", [], note, []
     if photo_import.sniff_image(body) or media.startswith("image/"):
         return "a picture (reading it needs the model)"
     if media and not ("html" in media or media.startswith("text/") or "xml" in media):
         return f"not a web page ({media})"
-    text, hidden, title, links = read_html(web_import.decode(body, got["charset"]))
+    text, hidden, title, links, pictures = read_html(web_import.decode(body, got["charset"]))
     if not enough_text(text):
         return ("almost no text: probably built by a script the reader can't run "
                 "(a screenshot or PDF of it can be read instead)")
-    return text, "web", hidden, title, links, ""
+    return text, "web", hidden, title, links, "", pictures
 
 
 def crawl(start_url, max_pages=MAX_PAGES, resolver=None, opener=None,
           sleep=time.sleep, clock=time.monotonic):
-    """{"start", "site", "read_at", "agent", "robots", "pages", "skipped"}.
-    pages: [{"url", "title", "how", "depth", "link", "text", "hidden_runs",
-    "note"}] in the order read; skipped: [{"url", "why"}]."""
+    """{"start", "site", "read_at", "agent", "robots", "pages", "skipped",
+    "pictures"}. pages: [{"url", "title", "how", "depth", "link", "text",
+    "hidden_runs", "note"}] in the order read; skipped: [{"url", "why"}];
+    pictures: [{"url", "page", "alt", "type", "sha256", "data"}], menu
+    pictures shown on the pages read (save() writes data to a file)."""
     try:
         scheme, host, _port, path = web_import.check_url(start_url)
     except WebProblem as e:
@@ -294,6 +309,12 @@ def crawl(start_url, max_pages=MAX_PAGES, resolver=None, opener=None,
             raise WebProblem(f"redirected off the site, to {host}")
         return base_opener(scheme, address, host, port, path, deadline)
 
+    def picture_opener(scheme, address, host, port, path, deadline):
+        # A picture the site's own page shows may be on its image host (a
+        # site builder's CDN): fetching it is what any visitor's browser
+        # does. fetch's address checks still apply to every hop.
+        return base_opener(scheme, address, host, port, path, deadline)
+
     rules, delay = read_robots(scheme, host, resolver, opener)
     if delay is not None and delay > MAX_CRAWL_DELAY:
         raise CrawlProblem(f"{host}'s robots.txt asks for {delay:g} seconds between pages, "
@@ -307,6 +328,7 @@ def crawl(start_url, max_pages=MAX_PAGES, resolver=None, opener=None,
     texts = {}                                  # text hash -> url, to drop the same page twice
     read = set()                                # page keys fetched, after redirects
     order, asked = 0, 0
+    wanted = []                                 # menu pictures seen: [{"url", "page", "alt"}]
 
     while queue and len(pages) < max_pages:
         if clock() > deadline:
@@ -344,7 +366,11 @@ def crawl(start_url, max_pages=MAX_PAGES, resolver=None, opener=None,
         if isinstance(body, str):
             skipped.append({"url": final, "why": body})
             continue
-        text, how, hidden, title, links, note = body
+        text, how, hidden, title, links, note, pictures = body
+        for src, alt in pictures:
+            target = urljoin(final, src)
+            if target not in [w["url"] for w in wanted]:
+                wanted.append({"url": target, "page": final, "alt": alt})
         digest = hashlib.sha256(" ".join(text.split()).encode()).hexdigest()
         if digest in texts:
             skipped.append({"url": final, "why": f"the same text as {texts[digest]}"})
@@ -368,10 +394,46 @@ def crawl(start_url, max_pages=MAX_PAGES, resolver=None, opener=None,
             queue.append({"url": target, "depth": best["depth"] + 1, "order": order,
                           "score": link_score(target, label) - best["depth"], "link": label})
 
+    got_pictures = []
+    seen = set()
+    for w in wanted:
+        if len(got_pictures) >= MAX_PICTURES:
+            skipped.append({"url": w["url"], "why": f"more than {MAX_PICTURES} menu pictures"})
+            continue
+        if clock() > deadline:
+            skipped.append({"url": w["url"], "why": f"stopped: the crawl took over "
+                                                    f"{TOTAL_SECONDS // 60} minutes"})
+            break
+        try:
+            on_site = site_of(urlsplit(w["url"]).hostname or "") == site
+        except ValueError:
+            on_site = False
+        if on_site and not allowed(rules, w["url"]):
+            skipped.append({"url": w["url"], "why": "robots.txt asks readers not to"})
+            continue
+        if asked:
+            sleep(pause)
+        asked += 1
+        try:
+            got = web_import.fetch(w["url"], resolver=resolver, opener=picture_opener)
+        except WebProblem as e:
+            skipped.append({"url": w["url"], "why": str(e)})
+            continue
+        import photo_import
+        kind = photo_import.sniff_image(got["body"])
+        if not kind:
+            skipped.append({"url": w["url"], "why": "not a picture the model can read"})
+            continue
+        digest = hashlib.sha256(got["body"]).hexdigest()
+        if digest in seen:
+            continue
+        seen.add(digest)
+        got_pictures.append({**w, "type": kind, "sha256": digest, "data": got["body"]})
+
     return {"start": start, "site": site,
             "read_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "agent": USER_AGENT, "robots": "rules" if rules is not None else "none",
-            "pages": pages, "skipped": skipped}
+            "pages": pages, "skipped": skipped, "pictures": got_pictures}
 
 
 # ---------------------------------------------------------------------------
@@ -384,13 +446,21 @@ def default_slug(url):
 
 
 def save(result, slug, builds=None):
-    """Write builds/<slug>/pages.json; returns its path."""
+    """Write builds/<slug>/pages.json, and each menu picture to
+    builds/<slug>/pictures/<sha256>.<ext>; returns pages.json's path."""
     if not re.fullmatch(r"[a-z0-9_]{1,60}", slug or ""):
         raise CrawlProblem("A slug is lowercase letters, digits and underscores.")
     folder = (builds or BUILDS) / slug
     folder.mkdir(parents=True, exist_ok=True)
+    listed = []
+    for pic in result.get("pictures") or []:
+        name = f"{pic['sha256']}.{pic['type'].split('/')[-1]}"
+        if "data" in pic:
+            (folder / "pictures").mkdir(exist_ok=True)
+            (folder / "pictures" / name).write_bytes(pic["data"])
+        listed.append({k: v for k, v in pic.items() if k != "data"} | {"file": f"pictures/{name}"})
     path = folder / "pages.json"
-    path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps({**result, "pictures": listed}, indent=2, ensure_ascii=False) + "\n")
     return path
 
 
@@ -415,6 +485,8 @@ def main(argv=None):
     for p in result["pages"]:
         extra = f"  [{p['note']}]" if p["note"] else ""
         print(f"  {len(p['text']):>6} chars  {p['how']:<8} {p['url']}{extra}")
+    for p in result.get("pictures") or []:
+        print(f"  {len(p['data']):>6} bytes  picture  {p['url']}  (on {p['page']})")
     if result["skipped"]:
         print("\nSkipped:")
         for s in result["skipped"]:
