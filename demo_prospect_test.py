@@ -74,6 +74,9 @@ def main():
     import demo
     import ratelimit
     ratelimit.DEMO_PER_MINUTE = ratelimit.DEMO_PER_HOUR = 1000
+    # No website pictures (demo_site_test.py covers those): with Miller's on
+    # this Mac, "Try it" went to the mockup and this file failed (2026-11-30).
+    demo.SITES_DIR = tempfile.mkdtemp(prefix="no_sites_")
     app = app_module.app
     db.init_db()
     client = app.test_client()

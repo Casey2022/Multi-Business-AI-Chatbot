@@ -195,6 +195,12 @@ def main():
     check("tabs: Home, then the page's address, else short link words, else the title",
           labels == ["Home", "About Us", "Dinner Menu", "Catering"], labels)
 
+    source = (ROOT / "site_shots.py").read_text()
+    check("pictures blur links to the pages the crawler won't read (obituaries), "
+          "by the crawler's own list",
+          "tab.evaluate(BLUR_PRIVATE, site_crawl.PRIVATE_PATHS.pattern)" in source
+          and 'el.style.filter = "blur(' in source and 'querySelectorAll("img, picture")' in source)
+
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     for name in FAILED:
         print(f"  FAILED: {name}")

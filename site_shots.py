@@ -61,6 +61,34 @@ REMOVE_OVERLAYS = r"""
 """
 
 
+# Private people: Miller's home page lists "Recent Obituaries", each a name,
+# a photo and a date of death linking to an obituary (2026-11-29). The
+# crawler never reads those pages (site_crawl.PRIVATE_PATHS); the pictures
+# blur every link to one, and the pictures in its row, except in the site's
+# own menu ("Obituaries" in the nav is just a menu item). Same list, so a
+# page the crawler won't read is one the pictures won't show.
+BLUR_PRIVATE = r"""
+(pattern) => {
+  const privatePage = new RegExp(pattern, "i");
+  let blurred = 0;
+  for (const a of Array.from(document.querySelectorAll("a[href]"))) {
+    if (!privatePage.test(a.getAttribute("href") || "")) continue;
+    if (a.closest("nav, header, [role=navigation], .menu, .nav")) continue;
+    // Up from the link to the nearest element that also holds a picture:
+    // the photo is often in a column of its own beside the name (Miller's
+    // is three levels up, in div.wpfh_obit_list).
+    let row = a;
+    for (let up = 0; up < 5 && row.parentElement && !row.querySelector("img, picture"); up++) {
+      row = row.parentElement;
+    }
+    const targets = [a, ...row.querySelectorAll("img, picture")];
+    for (const el of targets) { el.style.filter = "blur(7px)"; blurred++; }
+  }
+  return blurred;
+}
+"""
+
+
 class ShotProblem(Exception):
     pass
 
@@ -145,6 +173,8 @@ def shoot(slug, limit=MAX_PAGES, builds=None, sites=None):
                         break
                     time.sleep(1.5)                  # late banners and fade-ins
                     tab.evaluate(REMOVE_OVERLAYS)
+                    import site_crawl
+                    tab.evaluate(BLUR_PRIVATE, site_crawl.PRIVATE_PATHS.pattern)
                     raw = tab.screenshot(full_page=True, type="png")
                     context.close()
                     image = Image.open(io.BytesIO(raw)).convert("RGB")
