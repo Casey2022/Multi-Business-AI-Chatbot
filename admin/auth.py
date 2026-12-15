@@ -205,10 +205,10 @@ def _reset_email(user, link):
     from email.message import EmailMessage
     from db import RESET_MINUTES
     msg = EmailMessage()
-    msg["Subject"] = "Set a new password for Simon Says"
+    msg["Subject"] = "Set a new password for Answerwick"
     msg["To"] = user["email"]
     msg.set_content(
-        "Someone asked to set a new password for this Simon Says account.\n\n"
+        "Someone asked to set a new password for this Answerwick account.\n\n"
         f"To set one, open this link (it works once, for {RESET_MINUTES} minutes):\n"
         f"{link}\n\n"
         "If that wasn't you, ignore this email: your password hasn't changed.\n")

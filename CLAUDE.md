@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-**Simon Says**: a multi-business AI receptionist. Flask, RAG (Chroma +
+**Answerwick** (named Simon Says until 2026-12; the name was taken as a
+software trademark, so "Simon" may only be the receptionist's name): a
+multi-business AI receptionist. Domain: answerwick.com. Flask, RAG (Chroma +
 Voyage embeddings), Claude Haiku 4.5 for replies, deployed on Render:
 https://simonai-q92o.onrender.com/demo (`/version` shows the deployed
 commit). Five demo businesses (`config/<slug>.yaml`, `documents/<slug>/`):

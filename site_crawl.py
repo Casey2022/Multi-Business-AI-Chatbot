@@ -54,7 +54,7 @@ log = logging.getLogger("site_crawl")
 ROOT = Path(__file__).resolve().parent
 BUILDS = ROOT / "builds"
 
-AGENT_NAME = "SimonSaysSiteReader"
+AGENT_NAME = "AnswerwickSiteReader"
 USER_AGENT = f"{AGENT_NAME}/1.0 (reads a business's public pages to build a demo of its receptionist)"
 MAX_PAGES = 20
 MAX_DEPTH = 3

@@ -36,7 +36,7 @@ MAX_HEIGHT = 9000             # px; a page longer than this is cut off at the bo
 VIEWS = {"desktop": {"width": 1280, "height": 800},
          "mobile": {"width": 390, "height": 844}}
 JPEG_QUALITY = 80
-AGENT_NOTE = "SimonSaysSiteReader/1.0 (a picture of a business's public pages for a demo)"
+AGENT_NOTE = "AnswerwickSiteReader/1.0 (a picture of a business's public pages for a demo)"
 
 # Run in the page before the picture: anything pinned over the content
 # (position fixed or sticky) goes, except a header bar across the top,

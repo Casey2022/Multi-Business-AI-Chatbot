@@ -248,7 +248,7 @@ def main():
     except sc.CrawlProblem as e:
         ok = "120" in str(e)
     check(f"a crawl-delay over {sc.MAX_CRAWL_DELAY}s stops it", ok and len(log) == 1)
-    opener, log = fake_site(robots=(200, "User-agent: SimonSaysSiteReader\nDisallow: /\n"))
+    opener, log = fake_site(robots=(200, "User-agent: AnswerwickSiteReader\nDisallow: /\n"))
     r = sc.crawl("https://bakery.example/", resolver=resolver, opener=opener, sleep=lambda s: None)
     check("robots.txt naming this reader is obeyed: nothing read",
           r["pages"] == [] and len(log) == 1 and "robots.txt" in r["skipped"][0]["why"])

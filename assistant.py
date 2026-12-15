@@ -192,7 +192,7 @@ def system_prompt(business, config, pending=(), page=None, can_change_menu=False
     differ only by which tools are offered, so each version caches."""
     from llm import as_data
     instructions = (
-        "You are the owner assistant in the Simon Says owner portal, the place "
+        "You are the owner assistant in the Answerwick owner portal, the place "
         "where a small business owner manages the AI receptionist that answers "
         "their customers. You help the owner use the portal: where things are, "
         "and the steps to do something.\n\n"

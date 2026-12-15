@@ -19,7 +19,7 @@
 {# embed: the panel the widget opens (app.chat_embed), so no bar, notes or tour. #}
 {% if not embed %}
 <nav class="topnav">
-  <a class="wordmark" href="{{ url_for('demo_picker') }}">Simon<em> Says</em></a>
+  <a class="wordmark" href="{{ url_for('demo_picker') }}">Answer<em>wick</em></a>
   <span class="nav-links">
     {% if is_demo %}
       <a class="btn btn-primary" href="{{ url_for('admin.settings', business_id=business.id) }}"{{ ui.tip(is_demo, 2, "Now be the owner",
@@ -28,7 +28,7 @@
       {# Feedback round (2026-10-19): the Help page's "Ask a person" form,
          which emails the operator. A demo visitor is already signed in. #}
       <a class="nav-link" href="{{ url_for('admin.help_page', **{'from': '/chat/' ~ business.slug}) }}#support"{{ ui.tip(is_demo, 10, "Tell us what you think",
-         "Something confusing, broken or impressive? This goes straight to the person who built Simon Says.") }}>Send feedback</a>
+         "Something confusing, broken or impressive? This goes straight to the person who built Answerwick.") }}>Send feedback</a>
     {% endif %}
     {% include "_theme_toggle.html" %}
   </span>

@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Admin{% endblock %} — Simon Says</title>
+  <title>{% block title %}Admin{% endblock %} — Answerwick</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,9 +28,9 @@
      has a list of businesses, an owner has one business. See the `viewer`
      context processor in admin/auth.py. #}
   {% if home_url %}
-    <a href="{{ home_url }}" class="wordmark">Simon<em> Says</em></a>
+    <a href="{{ home_url }}" class="wordmark">Answer<em>wick</em></a>
   {% else %}
-    <span class="wordmark">Simon<em> Says</em></span>
+    <span class="wordmark">Answer<em>wick</em></span>
   {% endif %}
 
   <div class="nav-links">
@@ -74,7 +74,7 @@
         <a class="nav-link" href="{{ url_for('admin.usage_page') }}">AI spend</a>
       {% else %}
         <a class="nav-link" href="{{ url_for('admin.help_page', **{'from': request.path}) }}"{{ ui.tip(business is defined and business and business.is_demo, 10, "Tell us what you think",
-           "Something confusing, broken or impressive? This goes straight to the person who built Simon Says.") }}>{{ 'Help & feedback' if business is defined and business and business.is_demo else 'Help' }}</a>
+           "Something confusing, broken or impressive? This goes straight to the person who built Answerwick.") }}>{{ 'Help & feedback' if business is defined and business and business.is_demo else 'Help' }}</a>
       {% endif %}
     {% endif %}
 

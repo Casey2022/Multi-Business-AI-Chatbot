@@ -53,7 +53,7 @@ CONNECT_SECONDS = 5
 READ_SECONDS = 10
 TOTAL_SECONDS = 15
 PORTS = {"http": 80, "https": 443}
-USER_AGENT = "SimonSaysMenuReader/1.0 (reads a page its owner asked for)"
+USER_AGENT = "AnswerwickMenuReader/1.0 (reads a page its owner asked for)"
 MIN_TEXT_CHARS = 40
 
 

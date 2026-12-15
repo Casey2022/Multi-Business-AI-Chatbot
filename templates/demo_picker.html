@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% if prospect %}{{ prospect.name }}: an AI receptionist demo{% else %}Try Simon Says — AI receptionist{% endif %}</title>
+  <title>{% if prospect %}{{ prospect.name }}: an AI receptionist demo{% else %}Try Answerwick — AI receptionist{% endif %}</title>
   {# /demo/b/<slug>: one prospect's demo, shared by link (app.demo_prospect). #}
   {% if prospect %}<meta name="robots" content="noindex, nofollow">{% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +16,7 @@
 <body>
 
 <nav class="topnav">
-  <span class="wordmark">Simon<em> Says</em></span>
+  <span class="wordmark">Answer<em>wick</em></span>
   <span class="nav-links"><span class="nav-link">AI receptionist</span> {% include "_theme_toggle.html" %}</span>
 </nav>
 
