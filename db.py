@@ -17,8 +17,10 @@ log_config = logging.getLogger("config")
 # path meant that running a script from anywhere else silently CREATED a
 # second, empty chatbot.db there and seeded into it — no error, no warning,
 # and the real database untouched. A database you can create by accident is
-# a database you can lose work in.
-DB_PATH = Path(__file__).resolve().parent / "chatbot.db"
+# a database you can lose work in. DATA_DIR (paths.py) moves it onto a disk
+# that survives deploys.
+import paths
+DB_PATH = paths.database()
 
 
 def get_connection():

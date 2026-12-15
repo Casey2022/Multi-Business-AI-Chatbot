@@ -86,7 +86,10 @@ else:
 # Constants — not business-specific, safe at module level
 # ---------------------------------------------------------------------------
 
-CHROMA_DB_PATH     = Path("chroma_db")
+# Next to the database (paths.py): anchored, and on the persistent disk
+# when DATA_DIR is set.
+import paths
+CHROMA_DB_PATH     = paths.search_index()
 CHUNK_SIZE         = 500
 CHUNK_OVERLAP      = 50
 TOP_K              = 4
