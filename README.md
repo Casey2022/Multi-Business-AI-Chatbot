@@ -1,4 +1,7 @@
-# Simon Says: an AI receptionist for small businesses
+# Answerwick: an AI receptionist for small businesses
+
+*Formerly Simon Says, renamed in December 2026 because that name is a
+registered software trademark.*
 
 One server, many independent small businesses. Each has its own phone
 number, personality, knowledge base, services and booking rules, and is
@@ -33,7 +36,9 @@ read-back ("actually make it Thursday").
 
 > Hosted on Render's free tier, which sleeps after 15 minutes idle: the first
 > request can take up to a minute to wake it. The free tier also wipes the
-> disk on each deploy, so the live site rebuilds from the seed files.
+> disk on each deploy, so the live site rebuilds from the seed files. The
+> code is ready for a [persistent disk](#persistent-disk); moving to a paid
+> instance with one is the next hosting step.
 
 ## What it does
 
@@ -62,8 +67,12 @@ read-back ("actually make it Thursday").
   drafts.
 
 **For the operator**: every business at a glance, with any mistake in its
-config said in words, and a support inbox. Demo visits are counted in
-Cloudflare Web Analytics.
+config said in words, and a support inbox. Every model call is recorded in a
+cost ledger, and each business has a monthly AI budget. Each business's
+price is set here and billed through [Stripe](#stripe-billing-test-mode).
+A [demo built from a prospect's own website](#website-demo-builder) can be
+shared with that business by link. Demo visits are counted in Cloudflare Web
+Analytics.
 
 ## How it works
 
@@ -104,15 +113,15 @@ base gets generated lines from them, so two copies can't disagree.
 
 ## How it's tested
 
-- **`run_tests.py`**: about 2,700 offline checks across 55 files (~90s, no
-  API calls). Every new guard is mutation-tested: break it on purpose,
+- **`run_tests.py`**: about 3,400 offline checks across 66 files (no API
+  calls; the exit code is the verdict). Every new guard is mutation-tested: break it on purpose,
   confirm a test fails, restore.
 - **Evals against the live model** (a few cents each), with a judge model
   grading meaning against a rubric rather than matching wording:
   `journey_eval.py` (79 whole conversations through the real message path),
   `rag_eval.py` (retrieval and answers per business), `qa_eval.py`,
   `conversation_eval.py`, `grounding_eval.py`, `contradiction_eval.py`,
-  `upload_eval.py`, `assistant_eval.py`.
+  `upload_eval.py`, `assistant_eval.py`, `builder_eval.py`.
 - **Measure first.** A reported failure becomes an eval row or journey
   before the fix, and the fix is judged by re-running it. When an eval
   fails, the first question is whether the bot or the check is wrong.
@@ -122,9 +131,9 @@ base gets generated lines from them, so two copies can't disagree.
 **Backend:** Python 3.13, Flask, SQLite, gunicorn
 **AI:** Anthropic Claude (Haiku 5.5 for replies; Sonnet 5.5 for judging, grounding and contradiction checks), Voyage AI embeddings
 **Retrieval:** ChromaDB, one collection per business
-**Integrations:** Twilio (SMS, signature-verified), Google Calendar, Cloudflare Web Analytics (cookieless, demo pages only)
+**Integrations:** Twilio (SMS, signature-verified), Google Calendar, Stripe (Checkout, customer portal, signed webhooks), Cloudflare Web Analytics (cookieless, demo pages only)
 **Frontend:** Jinja2 templates, vanilla JavaScript as progressive enhancement
-**Hosting:** Render
+**Hosting:** Render, with the database and search index on a persistent disk (`DATA_DIR`)
 
 ## Multi-tenancy
 
@@ -135,6 +144,104 @@ passed explicitly. Messages, appointments, conversation state and the
 knowledge-base collection are all scoped to the business, and
 `tenancy_test.py` checks that one demo visitor can't read or change
 another's data through any portal route.
+
+## Website demo builder
+
+To pitch a real business, start from its public website instead of a blank
+config. There are three steps, plus an optional fourth, all run by hand:
+
+1. **Crawl** (`site_crawl.py <url>`, no model calls): reads up to 20 pages
+   of one site, starting with the pages a receptionist needs (menu, prices,
+   services, hours, contact, policies) before blog posts. It obeys
+   `robots.txt` and its crawl delay, never leaves the site, never follows
+   hidden links, and skips private pages such as obituaries and guestbooks.
+   Menus posted as pictures are downloaded too. The output is
+   `builds/<slug>/pages.json`.
+2. **Draft** (`site_builder.py <slug>`, two Sonnet 5.5 calls, plus one per
+   menu picture): drafts a config and knowledge base. Code keeps only what
+   it can check against the site:
+   - every fact needs a quote that is really on the site;
+   - every number in a fact must appear in that quote;
+   - names must be quoted, not inferred;
+   - opening hours become a table only when all seven days are stated;
+   - policies are listed for review, never written into the config.
+
+   The output goes to `builds/<slug>/draft/` with a `REVIEW.md` listing each
+   fact with its quote, and each dropped fact with the reason.
+   `builder_eval.py` measures it.
+3. **Share** (unlisted demos): a prospect demo isn't on the `/demo` picker.
+   The business gets a link (`/demo/b/<slug>`). Every page says it is an
+   unofficial demo built from the business's public pages and not affiliated
+   with it, and tells search engines not to index it.
+4. **Mockup**, optional and local only: `site_shots.py <slug>` takes
+   full-page pictures of the crawled pages, desktop and phone. It removes
+   cookie banners and blurs links to private pages and the photos beside
+   them. `/demo/site/<slug>` shows them with
+   the chat widget open on top. These are pictures, not a copy of the
+   business's HTML, so the mockup can't break on their scripts or pass for
+   their real site.
+
+Results so far:
+- **Miller Funeral & Cremation:** 14 of 14 prices and both phone numbers,
+  with no unquoted facts.
+- **Dragon House**, whose whole menu is two pictures: 117 of 117 priced
+  lines, each checked by eye against the picture. Going from the URL to a
+  draft took 95 seconds and cost 22¢.
+
+More in [`notes/website_demo_builder.md`](notes/website_demo_builder.md).
+
+## Stripe billing (test mode)
+
+What each business pays, set by the operator and billed through Stripe. For
+now this runs in Stripe's test mode, which moves no real money; live billing
+starts once the company is registered.
+
+- **Terms per business:** a monthly price (any amount from $0.50, Stripe's
+  smallest charge) and an optional first-bill date. Before that date the
+  service is free; with no date, the business is billed at sign-up. Stripe
+  needs the first bill at least 48 hours away. If it's closer, the page says
+  "billed at sign-up" instead of quietly dropping the free period.
+- **Set up billing** sends the owner to Stripe Checkout, so card details
+  never reach this server. **Manage billing** opens Stripe's customer portal
+  for the card, invoices and cancelling.
+- **A signed webhook** (`POST /stripe/webhook`) is the only thing that
+  records sign-ups, payments, failures and cancellations, and only after
+  Stripe's signature checks out. Each event is handled once. A subscription
+  event that arrives after a newer one is ignored. The $0 invoice that
+  starts a free period doesn't count as a payment.
+- **Deliberate choices:**
+  - A price change applies from the next bill, with no proration.
+  - A failed payment is flagged on the Billing pages but never switches the
+    assistant off by itself.
+  - Demo businesses have no billing.
+- **Security:** only the Billing page may send a form on to Stripe's
+  checkout and portal addresses; every other page still sends forms only to
+  this site. The webhook is the one POST route without a CSRF token,
+  because Stripe's signature takes its place.
+
+`billing_test.py` runs 83 offline checks. The webhook is tested on payloads
+signed the way Stripe signs them: a wrong secret, an hour-old replay, a
+changed payload and a missing header are all refused. Each of 15 guards was
+mutation-tested. Setup steps are in [`notes/billing.md`](notes/billing.md).
+
+## Persistent disk
+
+The database (`chatbot.db`) and the search index (`chroma_db/`) live in one
+folder, set by `paths.py`. That is the code folder by default, or
+`DATA_DIR` when it's set. On Render, `DATA_DIR=/var/data` points both at a
+mounted disk, so owners' changes and bookings survive a deploy. Without
+one, the live site rebuilds from the seed files on every deploy.
+
+If `DATA_DIR` names a folder that doesn't exist, the app refuses to start.
+It does not quietly create an empty database somewhere the next deploy
+will wipe.
+
+Render mounts the disk only while the app runs, not during the build. So
+the build command only installs packages, and the first-boot setup
+(registering businesses and importing their knowledge bases) runs when the
+server starts, as it already did. `paths_test.py`
+covers all three cases: no `DATA_DIR`, a `DATA_DIR`, and one that names a
+missing folder. Steps: [`notes/go_live.md`](notes/go_live.md).
 
 ## Adding a business
 
@@ -208,6 +315,9 @@ SMTP_USER=you@gmail.com
 SMTP_PASSWORD=a-gmail-app-password
 SUPPORT_ALERT_EMAIL=you@example.com
 CF_WEB_ANALYTICS_TOKEN=...      # Cloudflare Web Analytics, demo pages only
+STRIPE_SECRET_KEY=sk_test_...   # billing; test mode moves no real money
+STRIPE_WEBHOOK_SECRET=whsec_... # from `stripe listen` locally, or the dashboard endpoint
+DATA_DIR=/var/data              # where the database and search index live (default: here)
 ```
 
 Then `python3 app.py` and open `http://127.0.0.1:5001/demo` (port 5001, not
@@ -216,12 +326,16 @@ Then `python3 app.py` and open `http://127.0.0.1:5001/demo` (port 5001, not
 | path | what it is |
 |---|---|
 | `/demo` | the sandbox: pick a business and get your own copy |
+| `/demo/b/<slug>` | an unlisted prospect demo, shared by link |
+| `/demo/site/<slug>` | the website mockup: their pages as pictures, our chat on top (local only) |
 | `/chat/<slug>` | the chat page a customer sees |
 | `/chat/<slug>/text` | the same assistant as texts on a drawn phone: the real SMS path, segment counts, nothing sent |
 | `/admin` | the owner's portal (and the operator's Businesses page) |
 | `/admin/guide` | the owner guide, the same text the owner assistant answers from |
 | `/admin/help` | ask the owner assistant, or a person |
+| `/admin/billing` | the operator's billing page: every business's price and status |
 | `/sms` | the Twilio webhook |
+| `/stripe/webhook` | the Stripe webhook (signature-checked) |
 | `/version` | the deployed commit |
 
 ```bash
@@ -246,7 +360,12 @@ preview.py, grounding.py, contradictions.py
 photo_import.py, web_import.py
                           reading photos, PDFs and web pages (with SSRF guards)
 assistant.py              the owner assistant
-budget.py, ratelimit.py   the demo's spending caps and rate limits
+usage.py, budget.py, ratelimit.py
+                          the cost ledger, spending caps and rate limits
+billing.py                Stripe: terms, checkout, portal, webhook (admin/billing_routes.py)
+paths.py                  where the database and search index live (DATA_DIR)
+site_crawl.py, site_builder.py, site_shots.py
+                          the website demo builder: crawl, draft, pictures
 admin/                    the portal (routes, templates, owner_guide.md)
 config/, documents/       per-business YAML and knowledge bases
 notes/                    design decisions, debugging lessons, security, backlog
@@ -294,8 +413,12 @@ More in [`notes/debugging_lessons.md`](notes/debugging_lessons.md) and
 
 ## Roadmap
 
-- A paid Render instance: a disk that survives deploys (owner changes are
-  wiped today) and outbound email (reset links, support alerts)
+- Move to a paid Render instance: switch on the persistent disk (the code
+  is ready) and outbound email (reset links, support alerts)
+- The answerwick.com domain, and Stripe in live mode once the company is
+  registered
+- The chat on real business websites: a loader script, allowed sites per
+  business, and a "Get your code" page
 - Real Twilio texting, with returning customers recognised by number
 - Customer self-service cancellation and rescheduling
 - A voice channel: the channel adapters already anticipate it
