@@ -1,0 +1,93 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Billing — {{ business.name }}{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}">Businesses</a> ›
+  <a href="{{ url_for('admin.settings', business_id=business.id) }}">{{ business.name }}</a> ›
+  Billing
+</div>
+
+<div class="page-header">
+  <h1>Billing</h1>
+  <div class="subtitle">Your Answerwick plan. Payments go through Stripe: its own page takes
+    your card, and we never see the card's details.</div>
+</div>
+
+{% include "admin/_billing_mode.html" %}
+
+{% if returned %}
+<div class="flash flash-success" role="status">
+  Thank you. Stripe is confirming the sign-up; it shows here within a minute.
+  If it doesn't, reload this page.
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title">Your plan</div>
+  <div class="card-pad">
+  <p>{{ billing.describe_terms(row) }}</p>
+  <p><span class="chip chip-{{ billing.status_tone(row) }}">{{ billing.status_words(row) }}</span>
+    {% if row.livemode == 0 and row.status %}<span class="chip chip-quiet">Test</span>{% endif %}</p>
+  {% if row.status == 'trialing' and row.trial_end %}
+    <p class="hint">Free until {{ billing.long_date(row.trial_end) }}; the first bill is taken then.</p>
+  {% elif row.status in ('active', 'past_due') and row.period_end %}
+    <p class="hint">Next bill: {{ billing.long_date(row.period_end) }}.</p>
+  {% endif %}
+  {% if row.last_payment %}
+    <p class="hint">Last payment: {{ billing.money(row.last_payment_cents) }},
+      {{ 'paid' if row.last_payment == 'paid' else 'failed' }}
+      on {{ billing.long_date(row.last_payment_at) }}.</p>
+  {% endif %}
+
+  <div class="toolbar mt-3">
+    {% if row.status not in billing.SUBSCRIBED and row.get('price_cents') is not none %}
+      <form method="POST" action="{{ url_for('admin.billing_checkout', business_id=business.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary" type="submit" {{ 'disabled' if not mode }}>Set up billing</button>
+      </form>
+    {% endif %}
+    {% if row.stripe_customer %}
+      <form method="POST" action="{{ url_for('admin.billing_manage', business_id=business.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button class="btn" type="submit" {{ 'disabled' if not mode }}>Manage billing</button>
+      </form>
+      <span class="hint">Change the card, see invoices, or cancel, on Stripe's page.</span>
+    {% endif %}
+  </div>
+  {% if row.get('price_cents') is none %}
+    <p class="hint">Your plan hasn't been set up yet. We'll set it with you.</p>
+  {% endif %}
+  </div>
+</div>
+
+{% if is_operator %}
+<div class="card">
+  <div class="card-title">Terms (operator only)</div>
+  <form method="POST" action="{{ url_for('admin.billing_terms', business_id=business.id) }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="back" value="business">
+    <div class="field">
+      <label for="b-price">Price a month ($)</label>
+      <input id="b-price" name="price" type="text" inputmode="decimal" class="w-short"
+             value="{{ '%.2f' % (row.price_cents / 100) if row.get('price_cents') is not none else '' }}">
+      <span class="hint">Any amount from $0.50. A change applies from the next bill.</span>
+    </div>
+    <div class="field">
+      <label for="b-first">First bill on</label>
+      <input id="b-first" name="first_bill_on" type="date" class="w-short"
+             value="{{ row.first_bill_on or '' }}">
+      <span class="hint">Free until this date. Leave it empty to bill at sign-up. Stripe needs it
+        at least three days away.</span>
+    </div>
+    <div class="field">
+      <label for="b-note">Note</label>
+      <input id="b-note" name="note" type="text" maxlength="{{ billing.NOTE_MAX }}" value="{{ row.note or '' }}">
+      <span class="hint">For you, e.g. "pilot: six months free". Owners don't see it.</span>
+    </div>
+    <div class="card-pad"><button class="btn btn-primary" type="submit">Save terms</button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

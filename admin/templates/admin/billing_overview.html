@@ -1,0 +1,62 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Billing{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Billing</h1>
+  <div class="subtitle">Each business's price and first bill, and what Stripe last said about it.
+    A business signs up from its own Billing page; a failed payment is flagged here and
+    never switches its assistant off by itself.</div>
+</div>
+
+{% include "admin/_billing_mode.html" %}
+
+<div class="card">
+  <div class="tablewrap">
+    <table class="table-stack" data-resizable="billing">
+      <thead>
+        <tr>
+          <th>Business</th>
+          <th>Status</th>
+          <th>Price and first bill</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in rows %}
+        {% set b, row = item.business, item.billing %}
+        <tr>
+          <td data-label="Business">
+            <a class="cell-strong" href="{{ url_for('admin.business_billing', business_id=b.id) }}">{{ b.name }}</a>
+            <div class="cell-sub">{{ billing.describe_terms(row) }}</div>
+            {% if row.note %}<div class="cell-sub">{{ row.note }}</div>{% endif %}
+          </td>
+          <td data-label="Status">
+            <span class="chip chip-{{ billing.status_tone(row) }}">{{ billing.status_words(row) }}</span>
+            {% if row.livemode == 0 and row.status %}<span class="chip chip-quiet">Test</span>{% endif %}
+            {% if row.last_payment == 'failed' %}
+              <div class="cell-sub">Payment failed {{ billing.long_date(row.last_payment_at) }}</div>
+            {% elif row.last_payment == 'paid' %}
+              <div class="cell-sub">Paid {{ billing.money(row.last_payment_cents) }} {{ billing.long_date(row.last_payment_at) }}</div>
+            {% endif %}
+          </td>
+          <td data-label="Price and first bill">
+            <form method="POST" action="{{ url_for('admin.billing_terms', business_id=b.id) }}" class="inline-form">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+              <label>$ <input name="price" inputmode="decimal" size="7" aria-label="Price a month for {{ b.name }}"
+                     value="{{ '%.2f' % (row.price_cents / 100) if row.get('price_cents') is not none else '' }}"></label>
+              <label>First bill <input name="first_bill_on" type="date" aria-label="First bill for {{ b.name }}"
+                     value="{{ row.first_bill_on or '' }}"></label>
+              <input type="hidden" name="note" value="{{ row.note or '' }}">
+              <button class="btn" type="submit">Save</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3">No businesses yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -72,7 +72,12 @@
         <a class="nav-link" href="{{ url_for('admin.support_inbox') }}">Support{% if open_count %}
           <span class="nav-count">{{ open_count }}</span>{% endif %}</a>
         <a class="nav-link" href="{{ url_for('admin.usage_page') }}">AI spend</a>
+        <a class="nav-link" href="{{ url_for('admin.billing_overview') }}">Billing</a>
       {% else %}
+        {# A demo has no billing (its Billing page is a 404). #}
+        {% if viewer.business_id and not viewer.email.endswith('@demo.invalid') %}
+          <a class="nav-link" href="{{ url_for('admin.business_billing', business_id=viewer.business_id) }}">Billing</a>
+        {% endif %}
         <a class="nav-link" href="{{ url_for('admin.help_page', **{'from': request.path}) }}"{{ ui.tip(business is defined and business and business.is_demo, 10, "Tell us what you think",
            "Something confusing, broken or impressive? This goes straight to the person who built Answerwick.") }}>{{ 'Help & feedback' if business is defined and business and business.is_demo else 'Help' }}</a>
       {% endif %}

@@ -37,12 +37,13 @@ SESSION_KEY = "csrf_token"
 # Endpoints that legitimately receive a POST from outside our own pages.
 # Listed by endpoint name rather than path so a renamed route can't silently
 # fall out of the list — and kept short, because everything on it is a hole
-# by definition. Both are protected by something else: Twilio signs its
-# webhooks, and the demo mint is rate-limited and creates only a throwaway.
+# by definition. Each is protected by something else: Twilio and Stripe sign
+# their webhooks, and the chat endpoints are rate-limited.
 EXEMPT = {
     "sms_reply",      # Twilio posts this; verified by request signature
     "webchat_reply",  # JSON from the chat widget; rate-limited per session and IP
     "textsim_reply",  # the same, for the text-message simulator on the demo page
+    "stripe_webhook", # Stripe posts this; verified by its signature (billing.py)
 }
 
 # demo_start is deliberately NOT exempt. It's public, but it signs the

@@ -1,0 +1,477 @@
+# billing.py — what each business pays, through Stripe. Added 2026-12-15.
+#
+# The shape (notes/billing.md has the why and the setup steps):
+#   - The operator sets each business's terms on the Billing page: a monthly
+#     price in dollars (any amount from $0.50, Stripe's smallest charge, so
+#     a $1 test is possible) and, optionally, the date of the first bill;
+#     before it the service is free. A business can also pay from day one.
+#   - "Set up billing" sends the owner to Stripe's own checkout page, which
+#     takes the card. We never see card details.
+#   - Stripe tells us what happened through a signed webhook: the sign-up,
+#     each payment, each failure, a cancellation. Only the webhook writes
+#     Stripe's side of the billing row.
+#   - "Manage billing" opens Stripe's customer portal: card, invoices,
+#     cancelling.
+#   - A changed price applies from the next bill (no proration). A failed
+#     payment never switches the assistant off by itself: the operator sees
+#     it and decides.
+#
+# Keys come from the environment, never the repository: STRIPE_SECRET_KEY
+# (sk_test_... until the company can take real money) and
+# STRIPE_WEBHOOK_SECRET (whsec_...). Every Stripe call goes through the
+# small _stripe_* functions at the bottom, so tests replace them.
+
+import json
+import logging
+import os
+from datetime import date, datetime, timedelta, timezone
+
+import db
+
+log = logging.getLogger("billing")
+
+CURRENCY = "usd"
+MIN_PRICE_CENTS = 50          # Stripe's smallest charge in US dollars
+MAX_PRICE_CENTS = 1_000_000   # $10,000 a month: anything above is a typo
+# Stripe refuses a free period that ends less than 48 hours away; a few
+# hours' margin so a form saved late in the evening still works.
+MIN_FREE_HOURS = 50
+# The first bill is taken at this time (UTC) on its date: midday Eastern.
+BILL_HOUR_UTC = 17
+NOTE_MAX = 300
+
+# Hosts the Billing page's forms end up on (admin/headers.py's form-action).
+STRIPE_FORM_HOSTS = ("https://checkout.stripe.com", "https://billing.stripe.com")
+
+# Stripe's subscription statuses, in words for the portal.
+STATUS_WORDS = {
+    "trialing":           "Free period",
+    "active":             "Paying",
+    "past_due":           "Payment failed; Stripe is retrying",
+    "unpaid":             "Unpaid",
+    "canceled":           "Cancelled",
+    "incomplete":         "Waiting for the first payment",
+    "incomplete_expired": "Sign-up expired",
+    "paused":             "Paused",
+}
+# Statuses where a subscription exists and another sign-up would double-bill.
+SUBSCRIBED = {"trialing", "active", "past_due", "unpaid", "incomplete", "paused"}
+
+
+class BillingError(Exception):
+    """Something the person who pressed the button can be told, in words."""
+
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+
+def secret_key():
+    return os.environ.get("STRIPE_SECRET_KEY", "").strip()
+
+
+def webhook_secret():
+    return os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+
+
+def mode():
+    """'test', 'live', or None when Stripe isn't connected."""
+    key = secret_key()
+    if not key:
+        return None
+    return "live" if "_live_" in key else "test"
+
+
+# ---------------------------------------------------------------------------
+# Terms: the operator's price and first-bill date
+# ---------------------------------------------------------------------------
+
+def parse_terms(form):
+    """(terms, errors) from the Billing form. terms: price_cents (None if
+    blank), first_bill_on (ISO date or None), note."""
+    errors, terms = [], {}
+
+    raw = (form.get("price") or "").strip().lstrip("$").replace(",", "")
+    if not raw:
+        terms["price_cents"] = None
+    else:
+        try:
+            cents = round(float(raw) * 100)
+        except ValueError:
+            cents = None
+        if cents is None or not MIN_PRICE_CENTS <= cents <= MAX_PRICE_CENTS:
+            errors.append(f"'{raw}' isn't a monthly price between "
+                          f"${MIN_PRICE_CENTS / 100:.2f} and ${MAX_PRICE_CENTS / 100:,.0f}.")
+        terms["price_cents"] = cents
+
+    raw = (form.get("first_bill_on") or "").strip()
+    if not raw:
+        terms["first_bill_on"] = None
+    else:
+        try:
+            terms["first_bill_on"] = date.fromisoformat(raw).isoformat()
+        except ValueError:
+            errors.append(f"'{raw}' isn't a date (YYYY-MM-DD).")
+            terms["first_bill_on"] = None
+
+    note = (form.get("note") or "").strip()
+    if len(note) > NOTE_MAX:
+        errors.append(f"The note is {len(note)} characters; keep it under {NOTE_MAX}.")
+    terms["note"] = note or None
+    return terms, errors
+
+
+def money(cents):
+    return f"${cents / 100:,.2f}" if cents is not None else "not set"
+
+
+def free_period_end(first_bill_on, now=None):
+    """The moment the first bill is taken, as a Unix time, if it's far enough
+    away for Stripe to accept as a free period; None means billed at
+    sign-up."""
+    if not first_bill_on:
+        return None
+    now = now or datetime.now(timezone.utc)
+    day = date.fromisoformat(first_bill_on)
+    moment = datetime(day.year, day.month, day.day, BILL_HOUR_UTC, tzinfo=timezone.utc)
+    if moment - now < timedelta(hours=MIN_FREE_HOURS):
+        return None
+    return int(moment.timestamp())
+
+
+def describe_terms(row, now=None):
+    """The terms in one sentence, as the owner and operator see them."""
+    if not row or row.get("price_cents") is None:
+        return "No price set yet."
+    price = f"{money(row['price_cents'])} a month"
+    first = row.get("first_bill_on")
+    if first and free_period_end(first, now):
+        return f"{price}, free until the first bill on {long_date(first)}."
+    if first:
+        return f"{price}, billed at sign-up (the first-bill date, {long_date(first)}, is too close to give a free period)."
+    return f"{price}, billed at sign-up."
+
+
+def status_words(row):
+    status = (row or {}).get("status")
+    if not status:
+        return "Not signed up"
+    words = STATUS_WORDS.get(status, status)
+    if row.get("cancel_at_period_end") and status in ("active", "trialing"):
+        words += ", cancelling at the end of the period"
+    return words
+
+
+def status_tone(row):
+    """The chip colour for a status: fine, needs a look, ended, or none."""
+    status = (row or {}).get("status")
+    if status in ("trialing", "active"):
+        return "booked"
+    if status in ("past_due", "unpaid", "incomplete", "paused"):
+        return "warn"
+    if status in ("canceled", "incomplete_expired"):
+        return "refused"
+    return "quiet"
+
+
+def long_date(iso):
+    d = date.fromisoformat(iso[:10])
+    return f"{d.strftime('%B')} {d.day}, {d.year}"
+
+
+def save_terms(business, terms, updated_by):
+    """Save the operator's terms; if the business already subscribes, carry
+    a new price, or a new first-bill date during a free period, to Stripe
+    first. Returns sentences saying what happened. Raises BillingError, and
+    saves nothing, when Stripe refuses."""
+    business_id = business["id"]
+    before = db.get_billing(business_id) or {}
+    said = []
+    subscription = before.get("stripe_subscription")
+    live = subscription and before.get("status") in SUBSCRIBED
+
+    price_changed = terms["price_cents"] != before.get("price_cents")
+    date_changed = terms["first_bill_on"] != before.get("first_bill_on")
+
+    if live and price_changed:
+        if terms["price_cents"] is None:
+            raise BillingError("This business is signed up, so it needs a price. "
+                               "To stop billing, cancel in Manage billing.")
+        _require_connected()
+        sub = _stripe_retrieve_subscription(subscription)
+        item = sub["items"]["data"][0]
+        product = item["price"]["product"]
+        product = product["id"] if isinstance(product, dict) else product
+        _stripe_modify_subscription(subscription, {
+            "items": [{"id": item["id"], "price_data": {
+                "currency": CURRENCY, "product": product,
+                "unit_amount": terms["price_cents"],
+                "recurring": {"interval": "month"}}}],
+            "proration_behavior": "none",
+        })
+        said.append(f"Stripe will bill {money(terms['price_cents'])} a month from the next bill.")
+
+    if live and date_changed and before.get("status") in ("trialing", "active"):
+        ends = free_period_end(terms["first_bill_on"])
+        if ends is None:
+            raise BillingError("This business is already signed up: a new first-bill date "
+                               f"must be at least {MIN_FREE_HOURS // 24 + 1} days away. To "
+                               "bill sooner, end the free period in Stripe's dashboard.")
+        _require_connected()
+        _stripe_modify_subscription(subscription, {"trial_end": ends,
+                                                   "proration_behavior": "none"})
+        said.append(f"Stripe will take the next bill on {long_date(terms['first_bill_on'])}.")
+    elif live and date_changed:
+        said.append("The first-bill date only applies to a free period; "
+                    "Stripe's billing dates are unchanged.")
+
+    db.set_billing_terms(business_id, terms["price_cents"], terms["first_bill_on"],
+                         terms["note"], updated_by)
+    if not live and (price_changed or date_changed):
+        said.append("These terms apply when the business signs up.")
+    return said
+
+
+# ---------------------------------------------------------------------------
+# Checkout and the customer portal
+# ---------------------------------------------------------------------------
+
+def _require_connected():
+    if not secret_key():
+        raise BillingError("Stripe isn't connected yet: STRIPE_SECRET_KEY isn't set.")
+
+
+def checkout_params(business, row, success_url, cancel_url, email=None, now=None):
+    """What we ask Stripe's checkout for: one monthly line at this business's
+    price, a free period if the first bill is far enough away, and the
+    business's id on both the session and the subscription so the webhook
+    can tell whose it is."""
+    tag = {"business_id": str(business["id"])}
+    params = {
+        "mode": "subscription",
+        "client_reference_id": str(business["id"]),
+        "metadata": tag,
+        "line_items": [{
+            "quantity": 1,
+            "price_data": {
+                "currency": CURRENCY,
+                "unit_amount": row["price_cents"],
+                "recurring": {"interval": "month"},
+                "product_data": {"name": f"Answerwick receptionist: {business['name']}"},
+            },
+        }],
+        "subscription_data": {"metadata": tag},
+        "success_url": success_url,
+        "cancel_url": cancel_url,
+    }
+    ends = free_period_end(row.get("first_bill_on"), now)
+    if ends:
+        params["subscription_data"]["trial_end"] = ends
+    if row.get("stripe_customer"):
+        params["customer"] = row["stripe_customer"]
+    elif email:
+        params["customer_email"] = email
+    return params
+
+
+def start_checkout(business, success_url, cancel_url, email=None):
+    """The address of a Stripe checkout page for this business."""
+    _require_connected()
+    if business.get("is_demo"):
+        raise BillingError("Demo businesses don't have billing.")
+    row = db.get_billing(business["id"]) or {}
+    if row.get("price_cents") is None:
+        raise BillingError("There's no price set for this business yet.")
+    if row.get("status") in SUBSCRIBED:
+        raise BillingError("This business is already signed up. "
+                           "Use Manage billing to change the card or cancel.")
+    session = _stripe_create_checkout(
+        checkout_params(business, row, success_url, cancel_url, email))
+    log.info("Checkout started for business %s (%s mode)", business["id"], mode())
+    return session["url"]
+
+
+def portal_url(business, return_url):
+    """The address of Stripe's customer portal for this business."""
+    _require_connected()
+    row = db.get_billing(business["id"]) or {}
+    if not row.get("stripe_customer"):
+        raise BillingError("This business hasn't signed up yet, so there's nothing to manage.")
+    session = _stripe_create_portal({"customer": row["stripe_customer"],
+                                     "return_url": return_url})
+    return session["url"]
+
+
+# ---------------------------------------------------------------------------
+# The webhook
+# ---------------------------------------------------------------------------
+
+def handle_webhook(payload, signature):
+    """(HTTP status, short text) for one delivery from Stripe.
+
+    400 when the signature doesn't verify: anyone can post to the address,
+    and only Stripe knows the secret. A 5xx makes Stripe send it again
+    later, which is right for anything that failed on our side.
+    """
+    secret = webhook_secret()
+    if not secret:
+        log.warning("A Stripe webhook arrived, but STRIPE_WEBHOOK_SECRET isn't set.")
+        return 503, "not configured"
+    try:
+        _stripe_verify(payload, signature, secret)
+    except Exception:
+        log.warning("A Stripe webhook failed its signature check.")
+        return 400, "bad signature"
+
+    event = json.loads(payload)
+    event_id, kind = event.get("id"), event.get("type", "")
+    if not event_id:
+        return 400, "no event id"
+    if db.stripe_event_seen(event_id):
+        return 200, "already handled"
+
+    obj = (event.get("data") or {}).get("object") or {}
+    handler = HANDLERS.get(kind)
+    business_id = None
+    if handler:
+        business_id = handler(event, obj)
+    db.record_stripe_event(event_id, kind, business_id)
+    if handler:
+        log.info("Stripe %s for business %s", kind, business_id or "(none matched)")
+    return 200, "ok"
+
+
+def _business_for(obj, customer=None):
+    """Whose this is: our id in the metadata or client_reference_id, else the
+    Stripe customer already on record. A demo or unknown business is None."""
+    candidates = [obj.get("client_reference_id"),
+                  (obj.get("metadata") or {}).get("business_id")]
+    parent = (obj.get("parent") or {}).get("subscription_details") or {}
+    candidates.append((parent.get("metadata") or {}).get("business_id"))
+    for raw in candidates:
+        try:
+            business_id = int(raw)
+        except (TypeError, ValueError):
+            continue
+        business = db.get_business_by_id(business_id)
+        if business and not business.get("is_demo"):
+            return business_id
+    found = db.business_for_stripe_customer(customer or obj.get("customer"))
+    return found
+
+
+def _iso(unix):
+    if not unix:
+        return None
+    return datetime.fromtimestamp(int(unix), timezone.utc).isoformat(timespec="seconds")
+
+
+def _on_checkout_completed(event, session):
+    business_id = _business_for(session)
+    if business_id is None:
+        return None
+    fields = {"livemode": 1 if event.get("livemode") else 0}
+    if session.get("customer"):
+        fields["stripe_customer"] = session["customer"]
+    if session.get("subscription"):
+        fields["stripe_subscription"] = session["subscription"]
+    row = db.get_billing(business_id) or {}
+    if not row.get("status"):
+        fields["status"] = "incomplete"
+    db.update_billing_from_stripe(business_id, **fields)
+    return business_id
+
+
+def _on_subscription(event, sub):
+    business_id = _business_for(sub)
+    if business_id is None:
+        return None
+    row = db.get_billing(business_id) or {}
+    created = int(event.get("created") or 0)
+    if row.get("stripe_synced_at") and created < row["stripe_synced_at"]:
+        return business_id          # an older event, arriving late
+    items = (sub.get("items") or {}).get("data") or [{}]
+    period_end = items[0].get("current_period_end") or sub.get("current_period_end")
+    status = "canceled" if event.get("type") == "customer.subscription.deleted" \
+        else sub.get("status")
+    db.update_billing_from_stripe(
+        business_id,
+        stripe_customer=sub.get("customer"),
+        stripe_subscription=sub.get("id"),
+        status=status,
+        trial_end=_iso(sub.get("trial_end")),
+        period_end=_iso(period_end),
+        cancel_at_period_end=1 if sub.get("cancel_at_period_end") else 0,
+        livemode=1 if event.get("livemode") else 0,
+        stripe_synced_at=created)
+    return business_id
+
+
+def _on_invoice(event, invoice):
+    paid = event.get("type") == "invoice.paid"
+    cents = invoice.get("amount_paid") if paid else invoice.get("amount_due")
+    if paid and not cents:
+        return None                 # the $0 invoice that opens a free period
+    business_id = _business_for(invoice)
+    if business_id is None:
+        return None
+    db.update_billing_from_stripe(
+        business_id,
+        last_payment="paid" if paid else "failed",
+        last_payment_at=_iso(event.get("created")),
+        last_payment_cents=cents)
+    return business_id
+
+
+HANDLERS = {
+    "checkout.session.completed":     _on_checkout_completed,
+    "customer.subscription.created":  _on_subscription,
+    "customer.subscription.updated":  _on_subscription,
+    "customer.subscription.deleted":  _on_subscription,
+    "invoice.paid":                   _on_invoice,
+    "invoice.payment_failed":         _on_invoice,
+}
+
+
+# ---------------------------------------------------------------------------
+# Stripe itself (replaced in tests)
+# ---------------------------------------------------------------------------
+
+def _stripe():
+    import stripe
+    return stripe
+
+
+def _stripe_call(do):
+    stripe = _stripe()
+    try:
+        return do(stripe)
+    except stripe.StripeError as e:
+        # Stripe's message is meant for the developer; it names the field
+        # and never the key. Logged, and shown to the operator in short.
+        log.warning("Stripe refused: %s", getattr(e, "user_message", None) or e)
+        raise BillingError("Stripe refused that: "
+                           f"{getattr(e, 'user_message', None) or str(e)[:200]}") from None
+
+
+def _stripe_create_checkout(params):
+    return _stripe_call(lambda s: s.checkout.Session.create(api_key=secret_key(), **params))
+
+
+def _stripe_create_portal(params):
+    return _stripe_call(lambda s: s.billing_portal.Session.create(api_key=secret_key(), **params))
+
+
+def _stripe_retrieve_subscription(subscription_id):
+    return _stripe_call(lambda s: s.Subscription.retrieve(subscription_id, api_key=secret_key()))
+
+
+def _stripe_modify_subscription(subscription_id, params):
+    return _stripe_call(lambda s: s.Subscription.modify(subscription_id, api_key=secret_key(),
+                                                        **params))
+
+
+def _stripe_verify(payload, signature, secret):
+    """Raises unless Stripe signed this payload with this secret, within the
+    last five minutes (Stripe's library checks both)."""
+    _stripe().Webhook.construct_event(payload, signature, secret)

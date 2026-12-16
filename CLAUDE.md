@@ -143,6 +143,11 @@ The live model isn't pinned, so model-facing changes get `--repeat=3`.
   every business's monthly one (`budget.monthly_usd`); over it, customers
   get the phone number. Every `_create(` names a `purpose`
   (`usage_test.py` scans). `notes/spend_caps.md`.
+- `billing.py`: what each business pays, through Stripe (price and first
+  bill set by the operator, Stripe checkout and portal, a signed webhook at
+  `/stripe/webhook`); `admin/billing_routes.py`. `notes/billing.md`.
+- `paths.py`: where the database and search index live (`DATA_DIR`, a
+  Render disk); `notes/go_live.md`.
 - `analytics.py`: Cloudflare Web Analytics on the demo sandbox only, when
   `CF_WEB_ANALYTICS_TOKEN` is set (`analytics_test.py` holds where).
 - `rag.py`, `import_documents.py`, `db.py`, `config.py`, `demo.py`.

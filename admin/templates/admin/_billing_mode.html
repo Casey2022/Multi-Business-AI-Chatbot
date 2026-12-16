@@ -1,0 +1,14 @@
+{# Which Stripe this is: not connected, test mode (no real money), or live.
+   Shown on both Billing pages, so a test charge is never mistaken for a
+   real one, and the reverse. #}
+{% if not mode %}
+<div class="flash flash-warning" role="status">
+  <strong>Stripe isn't connected yet.</strong> Prices can be set, but nobody can sign up
+  until STRIPE_SECRET_KEY is set (notes/billing.md).
+</div>
+{% elif mode == 'test' %}
+<div class="flash flash-warning" role="status">
+  <strong>Test mode.</strong> No real money moves. On Stripe's page, the test card
+  4242 4242 4242 4242 with any future date and any three digits signs up.
+</div>
+{% endif %}

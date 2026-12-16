@@ -53,7 +53,7 @@ def analytics_token():
 admin_bp.add_app_template_global(analytics_token, "analytics_token")
 
 
-def policy(script_nonce, framed_by="'none'"):
+def policy(script_nonce, framed_by="'none'", forms_to=()):
     # Cloudflare Web Analytics' script and the address it reports to, only
     # when it's switched on (analytics.py): otherwise nothing outside.
     import analytics
@@ -72,7 +72,10 @@ def policy(script_nonce, framed_by="'none'"):
         f"connect-src 'self'{report_to}",
         "object-src 'none'",
         "base-uri 'self'",
-        "form-action 'self'",
+        # forms_to: the Billing page's buttons, which end on Stripe's
+        # checkout and portal (allow_forms_to). Browsers hold a redirect
+        # after a form to this list too, so without it the button is dead.
+        "form-action 'self'" + "".join(f" {host}" for host in forms_to),
         f"frame-ancestors {framed_by}",
     ])
 
@@ -92,10 +95,17 @@ def allow_own_frame():
     g.framed_by_self = True
 
 
+def allow_forms_to(*hosts):
+    """This page's forms may end up on these hosts as well as our own (the
+    Billing page: Stripe's checkout and customer portal, billing.py)."""
+    g.forms_to = tuple(hosts)
+
+
 @admin_bp.after_app_request
 def add_headers(response):
     own = g.get("framed_by_self", False)
-    response.headers["Content-Security-Policy"] = policy(nonce(), "'self'" if own else "'none'")
+    response.headers["Content-Security-Policy"] = policy(
+        nonce(), "'self'" if own else "'none'", g.get("forms_to", ()))
     if own:
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
     for name, value in HEADERS.items():

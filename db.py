@@ -454,6 +454,52 @@ def init_db():
         )
     """)
 
+    # billing — what each business pays, and what Stripe last told us about
+    # it (billing.py, notes/billing.md). The terms (price, first bill date, note)
+    # are the operator's, set per business; everything from stripe_customer
+    # down is written only by Stripe's signed webhook. Card details are never
+    # here: Stripe's own pages take them.
+    #   status            Stripe's word for the subscription: trialing,
+    #                     active, past_due, canceled... (billing.STATUS_WORDS)
+    #   stripe_synced_at  the creation time of the subscription event last
+    #                     applied, so an older one arriving late is ignored
+    #   livemode          1 if that event was real money, 0 test mode
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS billing (
+            business_id          INTEGER PRIMARY KEY,
+            price_cents          INTEGER,
+            first_bill_on        TEXT,
+            note                 TEXT,
+            updated_at           TEXT,
+            updated_by           TEXT,
+            stripe_customer      TEXT,
+            stripe_subscription  TEXT,
+            status               TEXT,
+            trial_end            TEXT,
+            period_end           TEXT,
+            cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+            livemode             INTEGER,
+            stripe_synced_at     INTEGER,
+            last_payment         TEXT,
+            last_payment_at      TEXT,
+            last_payment_cents   INTEGER,
+            FOREIGN KEY (business_id) REFERENCES businesses(id)
+        )
+    """)
+    # A database that made this table while the column was still called
+    # free_until (one afternoon's development copy) gets the column too.
+    _add_column_if_missing(conn, "billing", "first_bill_on", "TEXT")
+    # Each Stripe event handled, by id: Stripe sends an event again until it
+    # hears a 200, sometimes after it already did.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS stripe_events (
+            id           TEXT PRIMARY KEY,
+            type         TEXT NOT NULL,
+            business_id  INTEGER,
+            received_at  TEXT NOT NULL
+        )
+    """)
+
     conn.commit()
     conn.close()
     log.info("Database ready.")
@@ -2131,3 +2177,101 @@ def prune_rate_limits(older_than_seconds=172800):
     conn.commit()
     conn.close()
     return removed
+
+
+# ---------------------------------------------------------------------------
+# Billing (billing.py)
+# ---------------------------------------------------------------------------
+
+# Columns only Stripe's webhook writes. A name not on this list can't be
+# set through update_billing_from_stripe: the column names go into SQL.
+_STRIPE_FIELDS = {
+    "stripe_customer", "stripe_subscription", "status", "trial_end",
+    "period_end", "cancel_at_period_end", "livemode", "stripe_synced_at",
+    "last_payment", "last_payment_at", "last_payment_cents",
+}
+
+
+def get_billing(business_id):
+    """The business's billing row as a dict, or None if nothing is set."""
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM billing WHERE business_id = ?",
+                       (business_id,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def all_billing():
+    """{business_id: billing row} for every business that has one."""
+    conn = get_connection()
+    rows = conn.execute("SELECT * FROM billing").fetchall()
+    conn.close()
+    return {row["business_id"]: dict(row) for row in rows}
+
+
+def set_billing_terms(business_id, price_cents, first_bill_on, note, updated_by):
+    """The operator's terms for one business: price (cents a month, or None
+    for not set), the first bill's date (YYYY-MM-DD; before it is free, None
+    for billed at sign-up) and a note."""
+    conn = get_connection()
+    conn.execute("""
+        INSERT INTO billing (business_id, price_cents, first_bill_on, note,
+                             updated_at, updated_by)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(business_id) DO UPDATE SET
+            price_cents = excluded.price_cents,
+            first_bill_on = excluded.first_bill_on,
+            note        = excluded.note,
+            updated_at  = excluded.updated_at,
+            updated_by  = excluded.updated_by
+    """, (business_id, price_cents, first_bill_on, note,
+          datetime.utcnow().isoformat(timespec="seconds"), updated_by))
+    conn.commit()
+    conn.close()
+
+
+def update_billing_from_stripe(business_id, **fields):
+    """Record what Stripe said about a business's subscription or payment."""
+    unknown = set(fields) - _STRIPE_FIELDS
+    if unknown:
+        raise ValueError(f"not a Stripe billing field: {sorted(unknown)}")
+    if not fields:
+        return
+    conn = get_connection()
+    conn.execute("INSERT OR IGNORE INTO billing (business_id) VALUES (?)",
+                 (business_id,))
+    assignments = ", ".join(f"{name} = ?" for name in fields)
+    conn.execute(f"UPDATE billing SET {assignments} WHERE business_id = ?",
+                 (*fields.values(), business_id))
+    conn.commit()
+    conn.close()
+
+
+def business_for_stripe_customer(customer_id):
+    """The business whose Stripe customer this is, or None."""
+    if not customer_id:
+        return None
+    conn = get_connection()
+    row = conn.execute("SELECT business_id FROM billing WHERE stripe_customer = ?",
+                       (customer_id,)).fetchone()
+    conn.close()
+    return row["business_id"] if row else None
+
+
+def stripe_event_seen(event_id):
+    conn = get_connection()
+    row = conn.execute("SELECT 1 FROM stripe_events WHERE id = ?",
+                       (event_id,)).fetchone()
+    conn.close()
+    return row is not None
+
+
+def record_stripe_event(event_id, event_type, business_id=None):
+    """Note that an event was handled (after it was, so a failure is retried)."""
+    conn = get_connection()
+    conn.execute("INSERT OR IGNORE INTO stripe_events (id, type, business_id, received_at) "
+                 "VALUES (?, ?, ?, ?)",
+                 (event_id, event_type, business_id,
+                  datetime.utcnow().isoformat(timespec="seconds")))
+    conn.commit()
+    conn.close()

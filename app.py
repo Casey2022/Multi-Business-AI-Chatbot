@@ -49,6 +49,7 @@ from scheduler import handle_booking, is_mid_booking
 from conversation import process_message
 from phone_utils import normalize as normalize_phone
 from admin import admin_bp
+import billing
 
 log_boot = logging.getLogger("bootstrap")
 log_sec = logging.getLogger("security")
@@ -404,6 +405,16 @@ def _client_ip():
     import ratelimit
     return ratelimit.client_address(request.headers.get("X-Forwarded-For", ""),
                                     request.remote_addr)
+
+
+@app.route("/stripe/webhook", methods=["POST"])
+def stripe_webhook():
+    """Stripe's news about a business's billing: a sign-up, a payment, a
+    failure, a cancellation (billing.handle_webhook). Exempt from the CSRF
+    token (Stripe can't have one); Stripe's signature is checked instead."""
+    status, text = billing.handle_webhook(request.get_data(),
+                                          request.headers.get("Stripe-Signature"))
+    return text, status, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 @app.route("/sms", methods=["POST"])

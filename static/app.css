@@ -1268,6 +1268,7 @@ details.menu-item > summary .menu-reads { flex-basis: 100%; font-family: var(--b
  * Owner assistant (Help page)
  * ---------------------------------------------------------------------- */
 .inline-form { display: inline; margin: 0; }
+.inline-form input[type="date"] { width: auto; }
 .assistant-thread {
   display: flex; flex-direction: column; gap: var(--s3);
   margin-bottom: var(--s4);

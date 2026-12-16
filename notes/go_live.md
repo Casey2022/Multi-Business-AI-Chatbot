@@ -74,7 +74,7 @@ Two separate things:
 
 ## 4. Stripe (test mode first; live after the LLC)
 
-See the Stripe section of the plan doc. Test mode needs only a Stripe
+Built: see notes/billing.md for how it works and the setup steps. Test mode needs only a Stripe
 account; no business details, no real money. Going live later needs the
 LLC's details, EIN and bank account. Keys go in `.env` locally and in
 Render's Environment, never in the repo: `STRIPE_SECRET_KEY`,
