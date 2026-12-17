@@ -47,6 +47,14 @@ one starts, so they don't share the disk).
 
 ## 2. The domain: answerwick.com → Render
 
+**Done 2026-12-17.** Render custom domains `answerwick.com` and
+`www.answerwick.com`; in Cloudflare, two CNAMEs (`@` and `www`) to
+`simonai-q92o.onrender.com`, DNS only (grey cloud). Checked:
+https://answerwick.com/version answers with a valid certificate, `www`
+redirects (301) to `answerwick.com`, and the onrender.com address still
+works. Links the app writes take the visitor's host (`links.public_url`),
+so they say answerwick.com with no code change.
+
 1. Render → the service → **Settings → Custom Domains → Add**:
    `answerwick.com`, then `www.answerwick.com`. Render shows the DNS records
    it wants.
