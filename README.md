@@ -34,11 +34,9 @@ Try asking about prices, something they *don't* offer, or a time that's too
 soon; or say "book" / "order" to start a booking and change your mind at the
 read-back ("actually make it Thursday").
 
-> Hosted on Render's free tier, which sleeps after 15 minutes idle: the first
-> request can take up to a minute to wake it. The free tier also wipes the
-> disk on each deploy, so the live site rebuilds from the seed files. The
-> code is ready for a [persistent disk](#persistent-disk); moving to a paid
-> instance with one is the next hosting step.
+> Hosted on Render, with the database on a [persistent disk](#persistent-disk):
+> changes made in the demo's portal are cleared with the visitor's copy,
+> but a real business's changes survive deploys.
 
 ## What it does
 
@@ -413,8 +411,7 @@ More in [`notes/debugging_lessons.md`](notes/debugging_lessons.md) and
 
 ## Roadmap
 
-- Move to a paid Render instance: switch on the persistent disk (the code
-  is ready) and outbound email (reset links, support alerts)
+- Outbound email from answerwick.com (reset links, support alerts)
 - The answerwick.com domain, and Stripe in live mode once the company is
   registered
 - The chat on real business websites: a loader script, allowed sites per

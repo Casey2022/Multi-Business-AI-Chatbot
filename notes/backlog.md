@@ -33,8 +33,9 @@ or a low-balance alert (steps in `notes/spend_caps.md`).
   - an email API over https (Brevo, Mailjet, Resend...): free tiers, a code
     change in `support.send_mail`; check each one's sender rules (some need
     a domain of our own).
-- **Persistence on Render** (below, under Config structure) needs the same
-  paid instance for a disk, or a hosted database.
+- Update 2026-12-17: the service is on Starter now (for the disk), so the
+  port block should be gone; untested. Sending as answerwick.com (Postmark
+  or Resend) is in `notes/go_live.md` step 3.
 
 ## Model upgrade (done 2026-10-22)
 
@@ -71,8 +72,9 @@ business is told lives once in config/defaults.yaml, and seed_check.py
 lists and resets local drift, and config_check.py says what's wrong with a
 config in words (startup log, the operator's Businesses page, and
 config_check_test.py holds every shipped YAML to none; 2026-10-23). Next:
-- **Persistence on Render** before a real business: the disk is wiped on
-  each deploy, so owner overrides vanish.
+- ~~**Persistence on Render**~~ Done 2026-12-17: Starter instance, a 1 GB
+  disk at /var/data, `DATA_DIR=/var/data`, daily snapshots. Casey checked
+  an edit to Bob's knowledge base survived a deploy (`notes/go_live.md`).
 
 
 ## Uploads

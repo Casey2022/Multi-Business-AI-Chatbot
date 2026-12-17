@@ -6,6 +6,11 @@ https://claude.ai/artifact/RR8M9VkRhbTk8vRZBjzP9q
 
 ## 1. Persistence: a Render disk (about $7.25/month)
 
+**Done 2026-12-17.** Starter instance, build command `pip install -r
+requirements.txt`, disk `disk` at /var/data (1 GB), `DATA_DIR=/var/data`,
+snapshots every 24 hours. Checked by Casey: a wording change to Bob's
+Plumbing's knowledge base was still there after a deploy.
+
 Until this is done, every deploy wipes the database: owners' edits, demo
 feedback and the usage ledger. The code is ready (`paths.py`, `DATA_DIR`).
 

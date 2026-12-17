@@ -92,10 +92,12 @@ The live model isn't pinned, so model-facing changes get `--repeat=3`.
 - `chatbot.db` (gitignored) is the local database; `journey_eval.py` copies it.
 - `documents/<slug>/*.md` only **seed** an empty knowledge base
   (`import_documents.py`); after that the database is authoritative.
-  Render's disk is wiped on each deploy, so the live site rebuilds from the
-  seed files. When you edit a seed document, update the local DB to match
-  (`db.update_document_section`, then `db.set_documents_clean`) and check
-  every section is identical.
+  The live database is on a Render disk (`DATA_DIR=/var/data`, since
+  2026-12-17) and survives deploys, so an edited seed document does **not**
+  reach the live site for an existing business: change it in the portal
+  too (a new seed business is still added on boot). When you edit a seed
+  document, update the local DB to match (`db.update_document_section`,
+  then `db.set_documents_clean`) and check every section is identical.
 - `python3 seed_check.py` lists where the local database differs from the
   seed (sections, overrides, drafts); `seed_check.py <slug> --reset` puts one
   business back, after copying the database to `backups/`. Run it when an
