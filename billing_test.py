@@ -220,6 +220,8 @@ def test_checkout():
           and line["price_data"]["unit_amount"] == 100
           and line["price_data"]["currency"] == "usd"
           and line["price_data"]["recurring"] == {"interval": "month"}, p)
+    check("Answerwick is the seller: Stripe's Managed Payments is off, said outright",
+          p.get("managed_payments") == {"enabled": False}, p)
     check("the business's id on the session and on the subscription",
           p["client_reference_id"] == str(BOB["id"])
           and p["metadata"]["business_id"] == str(BOB["id"])

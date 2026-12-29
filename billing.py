@@ -261,6 +261,11 @@ def checkout_params(business, row, success_url, cancel_url, email=None, now=None
             },
         }],
         "subscription_data": {"metadata": tag},
+        # Answerwick is the seller, not Stripe. New Stripe accounts have
+        # Managed Payments (Stripe as merchant of record, 3.5% on top) on by
+        # default, and it refused our first live checkout for a missing tax
+        # code (2026-12-29). Said here so a dashboard default can't decide it.
+        "managed_payments": {"enabled": False},
         "success_url": success_url,
         "cancel_url": cancel_url,
     }

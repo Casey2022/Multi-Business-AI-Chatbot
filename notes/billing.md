@@ -32,20 +32,26 @@ Rules:
 - A failed payment is flagged on the Billing pages and never switches the
   assistant off by itself.
 - Demo businesses have no billing.
+- Answerwick is the seller. Stripe's **Managed Payments** (Stripe as
+  merchant of record: it handles sales tax and disputes, for 3.5% on top
+  of the usual fees) is on by default for new accounts; `checkout_params`
+  turns it off for every checkout. So sales tax is ours to sort out:
+  see "Going live".
 
 ## Setting it up (test mode: no LLC needed, no real money)
 
-1. Create a Stripe account at stripe.com. Stay in **test mode** (the
-   toggle in the dashboard). Choose the latest API version if asked.
+1. Create a Stripe account at stripe.com. Stay in the **sandbox**
+   (Stripe's test mode; account name, top left → Create sandbox).
 2. **Developers → API keys:** copy the test **secret key** (`sk_test_...`)
    into `.env` locally and into Render's Environment as
    `STRIPE_SECRET_KEY`. Never commit it.
 3. **Settings → Billing → Customer portal:** press Save once (test mode
    needs a saved portal configuration before "Manage billing" works). Turn
    on: update payment method, view invoices, cancel subscription.
-4. **Webhook, for the live site:** Developers → Webhooks → Add endpoint:
-   `https://answerwick.com/stripe/webhook` (or the onrender.com address
-   until the domain is connected), with these events:
+4. **Webhook, for the live site:** Webhooks → Add destination: your
+   account, payload style **Snapshot** (not "Thin": the code reads the
+   whole object from the event), API version `2026-11-18.endive`, URL
+   `https://answerwick.com/stripe/webhook`, with these events:
    `checkout.session.completed`, `customer.subscription.created`,
    `customer.subscription.updated`, `customer.subscription.deleted`,
    `invoice.paid`, `invoice.payment_failed`. Copy its **signing secret**
@@ -63,6 +69,11 @@ Activate the Stripe account with the LLC's details, EIN and bank account;
 switch the dashboard to live mode; repeat steps 2–4 with the live key and a
 live webhook endpoint. The Billing pages stop saying "Test mode". Then
 Miller's $1 is a real charge, refunded or kept as Casey decides.
+
+Before the first real charge, ask an accountant whether the monthly price
+is subject to sales tax where the customers are (New York taxes some
+software subscriptions). Nothing here adds tax yet; Stripe Tax or Managed
+Payments could.
 
 ## What isn't built yet
 
