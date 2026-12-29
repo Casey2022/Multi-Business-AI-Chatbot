@@ -489,6 +489,8 @@ def init_db():
     # A database that made this table while the column was still called
     # free_until (one afternoon's development copy) gets the column too.
     _add_column_if_missing(conn, "billing", "first_bill_on", "TEXT")
+    # When a scheduled cancellation takes effect (Stripe's cancel_at).
+    _add_column_if_missing(conn, "billing", "cancel_at", "TEXT")
     # Each Stripe event handled, by id: Stripe sends an event again until it
     # hears a 200, sometimes after it already did.
     conn.execute("""
@@ -2187,7 +2189,7 @@ def prune_rate_limits(older_than_seconds=172800):
 # set through update_billing_from_stripe: the column names go into SQL.
 _STRIPE_FIELDS = {
     "stripe_customer", "stripe_subscription", "status", "trial_end",
-    "period_end", "cancel_at_period_end", "livemode", "stripe_synced_at",
+    "period_end", "cancel_at_period_end", "cancel_at", "livemode", "stripe_synced_at",
     "last_payment", "last_payment_at", "last_payment_cents",
 }
 

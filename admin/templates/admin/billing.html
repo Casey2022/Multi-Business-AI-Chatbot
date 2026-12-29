@@ -30,7 +30,9 @@
   <p>{{ billing.describe_terms(row) }}</p>
   <p><span class="chip chip-{{ billing.status_tone(row) }}">{{ billing.status_words(row) }}</span>
     {% if row.livemode == 0 and row.status %}<span class="chip chip-quiet">Test</span>{% endif %}</p>
-  {% if row.status == 'trialing' and row.trial_end %}
+  {% if billing.ends_before_next_bill(row) %}
+    <p class="hint">No more bills. The plan can be kept from Manage billing until then.</p>
+  {% elif row.status == 'trialing' and row.trial_end %}
     <p class="hint">Free until {{ billing.long_date(row.trial_end) }}; the first bill is taken then.</p>
   {% elif row.status in ('active', 'past_due') and row.period_end %}
     <p class="hint">Next bill: {{ billing.long_date(row.period_end) }}.</p>

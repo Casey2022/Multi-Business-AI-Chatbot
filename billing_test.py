@@ -347,6 +347,32 @@ def test_webhook():
     check("a failed payment is recorded (found by the subscription's metadata)",
           row["last_payment"] == "failed", row)
 
+    heading("a cancellation scheduled in Stripe's portal")
+    ends = int(datetime(2027, 1, 29, 22, 32, tzinfo=timezone.utc).timestamp())
+
+    def sub_update(n, **fields):
+        deliver(event("customer.subscription.updated", dict({
+            "id": "sub_bob", "customer": "cus_bob", "status": "active",
+            "cancel_at_period_end": False, "cancel_at": None,
+            "metadata": {"business_id": str(BOB["id"])},
+            "items": {"data": [{"current_period_end": ends}]}}, **fields), created=t0 + n))
+        return db.get_billing(BOB["id"])
+
+    row = sub_update(1, cancel_at=ends)
+    check("given as a date, the old flag false: shown, with the date",
+          billing.status_words(row) == "Paying, cancelling on January 29, 2027", row)
+    check("…flagged for a look, and no next bill",
+          billing.status_tone(row) == "warn" and billing.ends_before_next_bill(row), row)
+    row = sub_update(2)
+    check("kept after all: back to plain Paying",
+          billing.status_words(row) == "Paying" and billing.status_tone(row) == "booked", row)
+    row = sub_update(3, cancel_at_period_end=True)
+    check("the old flag alone still counts, ending with the period",
+          billing.status_words(row) == "Paying, cancelling on January 29, 2027", row)
+    row = sub_update(4, cancel_at=ends + 40 * 86400)
+    check("ending after the next bill: that bill is still coming",
+          billing.cancels_on(row) and not billing.ends_before_next_bill(row), row)
+
     deleted = event("customer.subscription.deleted", {
         "id": "sub_bob", "customer": "cus_bob", "status": "canceled",
         "metadata": {"business_id": str(BOB["id"])}}, created=t0 + 10)
@@ -494,6 +520,19 @@ def test_pages():
           and "Set up billing" in page, r.status_code)
     check("…not the operator's terms form or note", "Save terms" not in page and "pilot" not in page)
     check("…the nav links to it", f'/admin/business/{BOB["id"]}/billing"' in r.get_data(as_text=True))
+    before = db.get_billing(BOB["id"])
+    jan29 = "2027-01-29T22:32:00+00:00"
+    db.update_billing_from_stripe(BOB["id"], status="active", period_end=jan29)
+    paying = owner.get(f"/admin/business/{BOB['id']}/billing").get_data(as_text=True)
+    db.update_billing_from_stripe(BOB["id"], cancel_at=jan29)
+    leaving = owner.get(f"/admin/business/{BOB['id']}/billing").get_data(as_text=True)
+    check("paying: the next bill's date",
+          "Next bill: January 29, 2027" in paying and "cancelling" not in paying)
+    check("cancelling: the end date, and no next bill promised",
+          "cancelling on January 29, 2027" in leaving and "No more bills" in leaving
+          and "Next bill" not in leaving)
+    db.update_billing_from_stripe(BOB["id"], status=before["status"],
+                                  period_end=before["period_end"], cancel_at=None)
     csp = r.headers.get("Content-Security-Policy", "")
     check("…its forms may end on Stripe's checkout and portal",
           "form-action 'self' https://checkout.stripe.com https://billing.stripe.com" in csp, csp)

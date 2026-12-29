@@ -157,14 +157,30 @@ def status_words(row):
     if not status:
         return "Not signed up"
     words = STATUS_WORDS.get(status, status)
-    if row.get("cancel_at_period_end") and status in ("active", "trialing"):
-        words += ", cancelling at the end of the period"
+    if cancels_on(row):
+        words += f", cancelling on {long_date(cancels_on(row))}"
     return words
+
+
+def cancels_on(row):
+    """The date a subscription that still runs is due to end, or None."""
+    row = row or {}
+    if row.get("status") not in ("active", "trialing", "past_due"):
+        return None
+    return row.get("cancel_at")
+
+
+def ends_before_next_bill(row):
+    """True when the scheduled cancellation means there is no next bill."""
+    ends, bill = cancels_on(row), (row or {}).get("period_end")
+    return bool(ends and (not bill or ends <= bill))
 
 
 def status_tone(row):
     """The chip colour for a status: fine, needs a look, ended, or none."""
     status = (row or {}).get("status")
+    if cancels_on(row):
+        return "warn"           # a customer leaving is worth a look
     if status in ("trialing", "active"):
         return "booked"
     if status in ("past_due", "unpaid", "incomplete", "paused"):
@@ -397,6 +413,11 @@ def _on_subscription(event, sub):
         return business_id          # an older event, arriving late
     items = (sub.get("items") or {}).get("data") or [{}]
     period_end = items[0].get("current_period_end") or sub.get("current_period_end")
+    # A cancellation made in Stripe's portal arrives as a date, cancel_at,
+    # with cancel_at_period_end left false (its flexible billing mode; found
+    # on the live site 2026-12-29). The older flag, alone, means period end.
+    at_period_end = bool(sub.get("cancel_at_period_end"))
+    cancel_at = sub.get("cancel_at") or (period_end if at_period_end else None)
     status = "canceled" if event.get("type") == "customer.subscription.deleted" \
         else sub.get("status")
     db.update_billing_from_stripe(
@@ -406,7 +427,8 @@ def _on_subscription(event, sub):
         status=status,
         trial_end=_iso(sub.get("trial_end")),
         period_end=_iso(period_end),
-        cancel_at_period_end=1 if sub.get("cancel_at_period_end") else 0,
+        cancel_at_period_end=1 if at_period_end else 0,
+        cancel_at=_iso(cancel_at),
         livemode=1 if event.get("livemode") else 0,
         stripe_synced_at=created)
     return business_id
