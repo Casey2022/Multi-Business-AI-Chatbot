@@ -427,6 +427,113 @@ def test_webhook():
 # Changing terms after sign-up
 # ---------------------------------------------------------------------------
 
+def test_alerts():
+    import threading
+    import support
+    connect()
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): pass
+        def login(self, *a): pass
+        def send_message(self, msg): sent.append(msg)
+
+    real_smtp, support.SMTP = support.SMTP, FakeSMTP
+    mail_env = {"SMTP_HOST": "smtp.test", "SMTP_USER": "u", "SMTP_PASSWORD": "p",
+                "SMTP_FROM": "Answerwick <support@answerwick.test>",
+                "SUPPORT_ALERT_EMAIL": "op@billing.test"}
+    old_env = {k: os.environ.get(k) for k in mail_env}
+    os.environ.update(mail_env)
+    client = app.test_client()
+    clock = [int(time.time()) + 1000]
+    soon = int(datetime(2027, 1, 29, 22, 32, tzinfo=timezone.utc).timestamp())
+
+    def send(kind, obj, livemode=False):
+        """Post one event the way Stripe does; the alerts it filed."""
+        clock[0] += 1
+        seen = {r["id"] for r in db.list_support_requests()}
+        payload = event(kind, dict({"customer": "cus_al", "metadata": {
+            "business_id": str(BOB["id"])}}, **obj), created=clock[0], livemode=livemode)
+        r = client.post("/stripe/webhook", data=payload, headers={"Stripe-Signature": sign(payload)})
+        assert r.status_code == 200, r.status_code
+        for t in threading.enumerate():
+            if t is not threading.current_thread() and t.daemon:
+                t.join(timeout=5)
+        return [r for r in db.list_support_requests() if r["id"] not in seen]
+
+    def sub(status="active", **fields):
+        return dict({"id": "sub_al", "status": status, "cancel_at": None,
+                     "items": {"data": [{"current_period_end": soon}]}}, **fields)
+
+    try:
+        heading("the operator is told about a failed payment")
+        reset_billing(BOB["id"])
+        db.set_billing_terms(BOB["id"], 100, None, None, "op")
+        check("signing up isn't an alert", send("customer.subscription.created", sub()) == [])
+        check("…nor is a payment that went through",
+              send("invoice.paid", {"id": "in_1", "amount_paid": 100}) == [])
+        new = send("invoice.payment_failed", {"id": "in_2", "amount_due": 100})
+        check("a failed payment: one alert, naming the business and the amount",
+              len(new) == 1 and BOB["name"] in new[0]["message"]
+              and "$1.00 failed" in new[0]["message"], new)
+        check("…marked as test money", new[0]["message"].startswith("(Test mode"), new)
+        check("…emailed as an alert, not as somebody asking for help",
+              len(sent) == 1 and sent[0]["Subject"].startswith("Alert #")
+              and "asked for help" not in sent[0].get_content(), [m["Subject"] for m in sent])
+        check("…with links to the business's Billing page and the inbox",
+              f"/admin/business/{BOB['id']}/billing" in sent[0].get_content()
+              and "/admin/support" in sent[0].get_content(), sent[0].get_content())
+        check("the same bill failing again on a retry: no second alert",
+              send("invoice.payment_failed", {"id": "in_2", "amount_due": 100}) == [])
+        check("another bill failing is another alert",
+              len(send("invoice.payment_failed", {"id": "in_3", "amount_due": 100})) == 1)
+
+        heading("…and about a customer leaving")
+        new = send("customer.subscription.updated", sub(cancel_at=soon, canceled_at=5000))
+        check("cancelled: told, with the date it ends",
+              len(new) == 1 and "ends on January 29, 2027" in new[0]["message"], new)
+        check("Stripe's second event about it: no second alert", send(
+            "customer.subscription.updated", sub(cancel_at=soon, canceled_at=5000)) == [])
+        new = send("customer.subscription.updated", sub())
+        check("kept after all: told", len(new) == 1 and "keep their plan" in new[0]["message"], new)
+        check("cancelled a second time: told again", len(send(
+            "customer.subscription.updated", sub(cancel_at=soon, canceled_at=6000))) == 1)
+        new = send("customer.subscription.deleted", sub("canceled", cancel_at=soon), livemode=True)
+        check("the plan ending: told, and with real money it doesn't say test",
+              len(new) == 1 and "plan has ended." in new[0]["message"]
+              and "Test mode" not in new[0]["message"], new)
+        reset_billing(BOB["id"])
+        send("customer.subscription.created", sub("past_due", id="sub_b"))
+        check("Stripe giving up on a bill: told", "stopped retrying" in "".join(
+            r["message"] for r in send("customer.subscription.updated",
+                                       sub("unpaid", id="sub_b", latest_invoice="in_9"))))
+        new = send("customer.subscription.deleted", sub(
+            "canceled", id="sub_b", cancellation_details={"reason": "payment_failed"}))
+        check("ended by failed payments: says why",
+              len(new) == 1 and "payments kept failing" in new[0]["message"], new)
+
+        heading("a broken alert doesn't bother Stripe")
+        real, support.file_request = support.file_request, lambda *a, **k: 1 / 0
+        try:
+            check("the event is still accepted and recorded",
+                  send("invoice.payment_failed", {"id": "in_7", "amount_due": 100}) == []
+                  and db.get_billing(BOB["id"])["last_payment"] == "failed")
+        finally:
+            support.file_request = real
+        db.create_user("op2@billing.test", "pw-for-tests-123", is_operator=True)
+        op, _ = login("op2@billing.test")
+        page = op.get("/admin/support").get_data(as_text=True)
+        check("the inbox says it's an automatic alert, from nobody called None",
+              "Automatic alert" in page and "<dd>None</dd>" not in page)
+    finally:
+        support.SMTP = real_smtp
+        for k, v in old_env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
 def test_changes():
     heading("a new price after sign-up goes to Stripe, from the next bill")
     connect()
@@ -590,6 +697,7 @@ def main():
     test_terms()
     test_checkout()
     test_webhook()
+    test_alerts()
     test_changes()
     test_pages()
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")

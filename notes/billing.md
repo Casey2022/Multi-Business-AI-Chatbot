@@ -32,6 +32,10 @@ Rules:
 - A failed payment is flagged on the Billing pages and never switches the
   assistant off by itself.
 - Demo businesses have no billing.
+- The operator is told (Support inbox, and email) when a payment fails, a
+  customer cancels, changes their mind, or their plan ends, and when Stripe
+  stops retrying a bill. Once per bill or cancellation, however many events
+  Stripe sends. A new sign-up or a payment that went through isn't an alert.
 - Answerwick is the seller. Stripe's **Managed Payments** (Stripe as
   merchant of record: it handles sales tax and disputes, for 3.5% on top
   of the usual fees) is on by default for new accounts; `checkout_params`

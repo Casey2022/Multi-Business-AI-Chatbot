@@ -181,8 +181,28 @@ def email_settings():
     return dict(smtp, to=to, **{"from": smtp["from"] or to})
 
 
+def is_automatic(row):
+    """True for an alert the app filed itself (AI spend, billing): nobody
+    asked for help, so there's nobody to reply to."""
+    return not row.get("is_demo") and not row.get("user_email")
+
+
+def _automatic_email(row, settings, inbox_url):
+    msg = EmailMessage()
+    msg["Subject"] = f"Alert #{row['id']}: {row.get('business_name') or 'Answerwick'}"
+    msg["From"] = settings["from"]
+    msg["To"] = settings["to"]
+    lines = [row["message"], "", f"Page:  {(row.get('context') or {}).get('page') or '—'}"]
+    if inbox_url:
+        lines.append(f"Inbox: {inbox_url}")
+    msg.set_content("\n".join(lines))
+    return msg
+
+
 def alert_email(row, settings, inbox_url=None):
     ctx = row.get("context") or {}
+    if is_automatic(row):
+        return _automatic_email(row, settings, inbox_url)
     who = ("a demo visitor" if row.get("is_demo") else row.get("user_email")) or "someone"
     msg = EmailMessage()
     # A demo visitor's message is feedback from the demo round (2026-10-19):

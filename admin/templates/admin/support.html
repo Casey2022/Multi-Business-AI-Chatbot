@@ -30,8 +30,8 @@
   <div class="support-message">{{ r.message }}</div>
 
   <dl class="attached">
-    <dt>From</dt><dd>{{ 'Demo visitor' if r.is_demo else r.user_email }}</dd>
-    <dt>Reply to</dt><dd>{% if r.is_demo %}{{ r.contact or 'no address left' }}{% else %}{{ r.user_email }}{% endif %}</dd>
+    <dt>From</dt><dd>{{ 'Demo visitor' if r.is_demo else r.user_email or 'Automatic alert' }}</dd>
+    <dt>Reply to</dt><dd>{% if r.is_demo %}{{ r.contact or 'no address left' }}{% else %}{{ r.user_email or '—' }}{% endif %}</dd>
     <dt>Page</dt><dd>{% if r.context.page %}<a href="{{ r.context.page }}">{{ r.context.page }}</a>{% else %}—{% endif %}</dd>
     <dt>Error reference</dt><dd>{{ r.context.error_id or '—' }}</dd>
     <dt>Version</dt><dd>{{ r.context.version or '—' }}</dd>

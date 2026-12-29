@@ -49,6 +49,7 @@ from scheduler import handle_booking, is_mid_booking
 from conversation import process_message
 from phone_utils import normalize as normalize_phone
 from admin import admin_bp
+import links
 import billing
 
 log_boot = logging.getLogger("bootstrap")
@@ -413,7 +414,8 @@ def stripe_webhook():
     failure, a cancellation (billing.handle_webhook). Exempt from the CSRF
     token (Stripe can't have one); Stripe's signature is checked instead."""
     status, text = billing.handle_webhook(request.get_data(),
-                                          request.headers.get("Stripe-Signature"))
+                                          request.headers.get("Stripe-Signature"),
+                                          inbox_url=links.public_url("admin.support_inbox"))
     return text, status, {"Content-Type": "text/plain; charset=utf-8"}
 
 

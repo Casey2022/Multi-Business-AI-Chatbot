@@ -327,7 +327,7 @@ def portal_url(business, return_url):
 # The webhook
 # ---------------------------------------------------------------------------
 
-def handle_webhook(payload, signature):
+def handle_webhook(payload, signature, inbox_url=None):
     """(HTTP status, short text) for one delivery from Stripe.
 
     400 when the signature doesn't verify: anyone can post to the address,
@@ -354,12 +354,75 @@ def handle_webhook(payload, signature):
     obj = (event.get("data") or {}).get("object") or {}
     handler = HANDLERS.get(kind)
     business_id = None
+    before = None
     if handler:
+        known = _business_for(obj)
+        before = db.get_billing(known) if known is not None else None
         business_id = handler(event, obj)
     db.record_stripe_event(event_id, kind, business_id)
+    if business_id is not None:
+        _alert_operator(event, obj, business_id, before, inbox_url)
     if handler:
         log.info("Stripe %s for business %s", kind, business_id or "(none matched)")
     return 200, "ok"
+
+
+def _alert_operator(event, obj, business_id, before, inbox_url=None):
+    """Tell the operator (Support inbox, and email when it's set up) about
+    news that needs a person: a failed payment, a customer leaving, or one
+    who changed their mind. Never raises: a problem with an alert mustn't
+    make Stripe send the event again."""
+    try:
+        news = _news(event, obj, before or {}, db.get_billing(business_id) or {})
+        if not news:
+            return
+        kind, key, words = news
+        # Stripe tells one story in several events (a cancellation is two, a
+        # failed bill one per retry), so each is claimed once by its key.
+        if not db.claim_usage_alert(business_id, str(key), f"billing_{kind}"):
+            return
+        import support
+        business = db.get_business_by_id(business_id)
+        message = f"{business['name']}: {words}"
+        if not event.get("livemode"):
+            message = "(Test mode, no real money.) " + message
+        support.file_request(None, business, message, None,
+                             f"/admin/business/{business_id}/billing", None, inbox_url)
+    except Exception as e:
+        log.warning("Couldn't file a billing alert for business %s (%s)",
+                    business_id, type(e).__name__)
+
+
+def _news(event, obj, before, after):
+    """(kind, key, sentence) when an event is worth a person's attention."""
+    if event.get("type") == "invoice.payment_failed":
+        return ("payment_failed", obj.get("id") or event.get("id"),
+                f"a payment of {money(obj.get('amount_due') or 0)} failed. Stripe will "
+                "retry the card by itself, and their assistant stays on. They can "
+                "change the card under Billing, Manage billing.")
+    if not str(event.get("type", "")).startswith("customer.subscription."):
+        return None
+    was, now = before.get("status"), after.get("status")
+    if now == "canceled" and was != "canceled":
+        why = (" because the payments kept failing"
+               if (obj.get("cancellation_details") or {}).get("reason") == "payment_failed"
+               else "")
+        return ("ended", obj.get("id"),
+                f"their plan has ended{why}. No more bills. Their assistant is still "
+                "on until you turn it off.")
+    if now == "unpaid" and was != "unpaid":
+        return ("unpaid", obj.get("latest_invoice") or event.get("id"),
+                "Stripe has stopped retrying a failed payment. Their assistant is "
+                "still on.")
+    leaving, was_leaving = cancels_on(after), cancels_on(before)
+    if leaving and leaving != was_leaving:
+        return ("cancelling", obj.get("canceled_at") or event.get("id"),
+                f"they cancelled their plan. It ends on {long_date(leaving)}; until "
+                "then they can still keep it.")
+    if was_leaving and not leaving:
+        return ("kept", event.get("id"),
+                "they had cancelled, and have now decided to keep their plan.")
+    return None
 
 
 def _business_for(obj, customer=None):
