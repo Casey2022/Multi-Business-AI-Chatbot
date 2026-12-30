@@ -455,6 +455,7 @@ def settings(business_id):
     from policy import policy_text
     import notice_form
     import services
+    import site_chat
     return render_template(
         "admin/settings.html",
         address_check_ready = key_configured(),
@@ -483,6 +484,7 @@ def settings(business_id):
         paused_message = booking_control.message_template(config),
         menu_lock = _menu_cannot_switch_off(business),
         ai_use = _ai_use(business_id, config),
+        website = site_chat.active(business, config),
     )
 
 

@@ -294,7 +294,7 @@ def clone_template(template_slug, now=None):
     # Not who the business emails about bookings: those are its staff's own
     # addresses, and this copy's Settings page is open to any visitor.
     for field, value in get_config_overrides(template["id"]).items():
-        if field == "booking.notify_email":
+        if field in ("booking.notify_email", "website"):
             continue
         set_config_override(business_id, field, value, updated_by="demo")
 

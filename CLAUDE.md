@@ -150,6 +150,9 @@ The live model isn't pinned, so model-facing changes get `--repeat=3`.
   `/stripe/webhook`); `admin/billing_routes.py`. `notes/billing.md`.
 - `booking_email.py`: emails the business each new booking
   (`booking.notify_email` on Settings; never from a demo or an eval).
+- `site_chat.py`: the chat on a client's own website: `/site/<slug>.js` (the
+  button, `static/site-chat.js`) and `/site/<slug>/chat` (the frame, framed
+  only by the websites the client listed); `admin/website_routes.py`.
 - `paths.py`: where the database and search index live (`DATA_DIR`, a
   Render disk); `notes/go_live.md`.
 - `analytics.py`: Cloudflare Web Analytics on the demo sandbox only, when

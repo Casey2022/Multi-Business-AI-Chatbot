@@ -231,6 +231,16 @@ from these numbers.
 - Choose which knowledge-base section shows each notice, so the assistant reads it with that section.
 - Press **Save as draft**. Like cancellation rules, it's a draft until you press **Publish changes**, and the page shows what customers are told now and after.
 
+### Chat on your website
+
+At the bottom half of Settings, **Set up the website chat** opens the page **Chat on your website** (a demo doesn't have it). It puts a button in the corner of your own website that opens your assistant.
+
+- **Show the chat on your website?**: the switch. Off, the button is gone from your website within about five minutes, and the line below can stay where it is.
+- **Your website's address**: the chat works only on the websites listed here, so nobody else can put your assistant on theirs.
+- **Words on the button** and **Button colour**: make it fit your website.
+- **The line for your website**: whoever looks after your website pastes it once. After that, everything is changed from the portal.
+- **Try it on a blank page** shows the button as visitors get it. It's the real assistant, so a booking made there is a real booking.
+
 ## Your password
 
 **Password**, at the top of every page (not on a demo, which has no password

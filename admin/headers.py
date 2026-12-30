@@ -14,9 +14,9 @@
 #       refuses any that come back.
 #   frame-ancestors 'none' / X-Frame-Options  no other site may show our
 #       pages in a frame, which is how a page tricks a signed-in owner into
-#       clicking Cancel or Publish on a portal they can't see. When the
-#       marketing-site demo widget arrives (notes/future_directions.md), the
-#       chat page alone will need that site named here instead.
+#       clicking Cancel or Publish on a portal they can't see. The one
+#       exception is the chat on a client's website (/site/<slug>/chat),
+#       which names the websites that client listed (allow_frames_from).
 #   Strict-Transport-Security  once seen over HTTPS, the browser won't try
 #       plain HTTP for a year. Browsers ignore it over http://127.0.0.1.
 #   X-Content-Type-Options  an upload served back can't be sniffed into a
@@ -95,6 +95,13 @@ def allow_own_frame():
     g.framed_by_self = True
 
 
+def allow_frames_from(ancestors):
+    """This response may be framed by these websites: the frame-ancestors
+    value site_chat.framed_by made from a client's list. For the customer
+    chat only, never a page someone signs in to."""
+    g.framed_by_sites = ancestors
+
+
 def allow_forms_to(*hosts):
     """This page's forms may end up on these hosts as well as our own (the
     Billing page: Stripe's checkout and customer portal, billing.py)."""
@@ -103,11 +110,13 @@ def allow_forms_to(*hosts):
 
 @admin_bp.after_app_request
 def add_headers(response):
-    own = g.get("framed_by_self", False)
+    own, sites = g.get("framed_by_self", False), g.get("framed_by_sites")
     response.headers["Content-Security-Policy"] = policy(
-        nonce(), "'self'" if own else "'none'", g.get("forms_to", ()))
+        nonce(), sites or ("'self'" if own else "'none'"), g.get("forms_to", ()))
     if own:
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
     for name, value in HEADERS.items():
+        if sites and name == "X-Frame-Options":
+            continue            # it can't name a website; frame-ancestors does
         response.headers.setdefault(name, value)
     return response

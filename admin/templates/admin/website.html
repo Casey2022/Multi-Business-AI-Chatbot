@@ -1,0 +1,71 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as ui %}
+
+{% block title %}Chat on your website — {{ business.name }}{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}">Businesses</a> ›
+  <a href="{{ url_for('admin.settings', business_id=business.id) }}">{{ business.name }}</a> ›
+  Chat on your website
+</div>
+
+<div class="page-header">
+  <h1>Chat on your website</h1>
+  <div class="subtitle">A button in the corner of your own website that opens your assistant.
+    One line goes on the website, once; everything else is changed here.</div>
+</div>
+
+{{ ui.destinations(business, 'settings') }}
+
+{% if errors %}
+<div class="flash flash-error" role="alert">
+  <strong>Not saved.</strong> {{ errors | join('. ') }}.
+</div>
+{% endif %}
+
+<form method="POST" class="stack">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <div class="card">
+    <div class="card-title">The button</div>
+    <div class="field">
+      <label for="w-on">Show the chat on your website?</label>
+      <select id="w-on" name="on" class="w-auto">
+        <option value="no" {{ 'selected' if not found.enabled }}>No</option>
+        <option value="yes" {{ 'selected' if found.enabled }}>Yes</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="w-hosts">Your website's address</label>
+      <textarea id="w-hosts" name="hosts" rows="2" spellcheck="false">{{ hosts_text }}</textarea>
+      <span class="hint">For example, example.com. The chat works only on the websites listed here,
+        up to {{ max_hosts }}, one on each line. With and without www both count.</span>
+    </div>
+    <div class="field">
+      <label for="w-label">Words on the button</label>
+      <input id="w-label" name="label" type="text" maxlength="{{ max_label }}" value="{{ found.label }}">
+    </div>
+    <div class="field">
+      <label for="w-colour">Button colour</label>
+      <input id="w-colour" name="colour" type="color" class="w-short" value="{{ found.colour }}">
+      <span class="hint">Pick one that matches your website. The words turn black or white to stay readable.</span>
+    </div>
+    <div class="card-pad toolbar">
+      <button class="btn btn-primary" type="submit">Save</button>
+      <a class="btn" target="_blank" rel="noopener"
+         href="{{ url_for('admin.website_try', business_id=business.id) }}">Try it on a blank page</a>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="card-title">The line for your website</div>
+  <div class="card-pad">
+    <label class="sr-only" for="w-tag">The line to paste</label>
+    <textarea id="w-tag" rows="2" readonly spellcheck="false">{{ tag }}</textarea>
+    <p class="hint">Whoever looks after your website pastes this once, just before
+      <code>&lt;/body&gt;</code> on every page. On WordPress, that&rsquo;s the footer box of a
+      header-and-footer code plugin. We&rsquo;re happy to do it with you.</p>
+  </div>
+</div>
+{% endblock %}

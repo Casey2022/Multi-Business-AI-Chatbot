@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 {% import "admin/_macros.html" as ui %}
-<html lang="en">
+<html lang="en"{% if site %} data-theme="light"{% endif %}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500;600;700&display=swap">
-  {% include "_theme_head.html" %}
+  {% if not site %}{% include "_theme_head.html" %}{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   {% if is_demo %}{% include "_analytics.html" %}{% endif %}
   {% set prospect = prospect_of(business) %}
@@ -50,7 +50,7 @@
       {{ business.name }}
       <span class="chathead-sub">Ask a question or start a booking{% if not embed %} ·
         <a href="{{ url_for('text_page', slug=business.slug) }}">try it as a text message</a>{% endif %}
-        <span id="newChatWrap" hidden> · <a href="#" id="newChat">start a new chat</a></span></span>
+        {% if not site %}<span id="newChatWrap" hidden> · <a href="#" id="newChat">start a new chat</a></span>{% endif %}</span>
     </div>
 
     <div class="thread" id="chatBody">
@@ -64,6 +64,13 @@
              maxlength="1000" autofocus>
       <button class="btn btn-primary" id="sendBtn" type="submit">Send</button>
     </form>
+    {# On a client's website (site_chat.py) visitors haven't been told what
+       this is, and the bar with "start a new chat" isn't shown. #}
+    {% if site %}
+    <p class="sitechat-note">This is an AI assistant and it can make mistakes.
+      {% if phone %}To reach a person, call <a href="tel:{{ phone | replace(' ', '') }}" target="_top">{{ phone }}</a>.{% endif %}
+      <span id="newChatWrap" hidden><a href="#" id="newChat">Start a new chat</a></span></p>
+    {% endif %}
   </div>
 </div>
 
@@ -141,11 +148,11 @@
     ended = true;
     clearInterval(updatesTimer);
     const row = addMsg({{ ('This demo copy has been cleared: they\'re removed after an hour idle, or when the server restarts. ' if is_demo else 'This chat isn\'t available any more. ') | tojson }}, "bot", "notice");
-    const link = document.createElement("a");
+    {% if not site %}const link = document.createElement("a");
     link.href = {{ (url_for('demo_prospect', slug=prospect.slug) if prospect else url_for('demo_picker')) | tojson }};
     link.textContent = {{ ('Start a new one' if is_demo else 'Pick a business') | tojson }};
     {% if embed %}link.target = "_top";   // out of the widget's frame{% endif %}
-    row.querySelector(".bubble").appendChild(link);
+    row.querySelector(".bubble").appendChild(link);{% endif %}
     input.disabled = true;
     btn.disabled = true;
     input.placeholder = "This chat has ended";

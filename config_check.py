@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 
 # Every top-level section the code reads. Anything else is ignored, so a
 # misspelled section ("buisness") is said, with the likely one.
-SECTIONS = {"business", "services", "menu_enabled", "menu", "menu_name", "calendar",
+SECTIONS = {"website", "business", "services", "menu_enabled", "menu", "menu_name", "calendar",
             "bot", "rules", "booking", "policies", "budget"}
 DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -127,6 +127,7 @@ def _check_file(raw, say):
     _check_cancellation(((raw.get("policies") or {}).get("cancellation")
                          if isinstance(raw.get("policies"), dict) else None), say)
     _check_menu(raw.get("menu"), say)
+    _check_website(raw.get("website"), say)
     if "menu_name" in raw and not _text(raw["menu_name"]):
         say("broken", "menu_name", "menu_name: should be a few words for what this business "
                                    "calls its menu, like \"price list\".")
@@ -333,6 +334,21 @@ def _check_menu(menu, say):
 # ---------------------------------------------------------------------------
 # The loaded config: links between its parts
 # ---------------------------------------------------------------------------
+
+def _check_website(website, say):
+    if website is None:
+        return
+    import site_chat
+    if not isinstance(website, dict) or not isinstance(website.get("enabled", False), bool):
+        say("broken", "website", "website: needs enabled: true or false, and hosts: a list "
+                                 "of website addresses.")
+        return
+    hosts = website.get("hosts") or []
+    for host in hosts if isinstance(hosts, list) else [hosts]:
+        if not isinstance(hosts, list) or not site_chat.host_of(str(host)):
+            say("broken", "website.hosts", f"'{host}' isn't a website address in a list, "
+                "so the chat won't appear there.")
+
 
 def _check_links(config, say):
     import scheduling

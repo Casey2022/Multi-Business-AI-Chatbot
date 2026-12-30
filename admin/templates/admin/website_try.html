@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Try the website chat — {{ business.name }}</title>
+</head>
+<body>
+  <h1>A blank page, to try the chat on</h1>
+  <p>The button in the corner is the one visitors to {{ business.name }}&rsquo;s website get. It&rsquo;s
+    the real assistant: a booking you make here is a real booking.</p>
+  <p>No button? Turn the chat on first.
+    <a href="{{ url_for('admin.website_chat', business_id=business.id) }}">Back to Chat on your website</a></p>
+  <script src="{{ url_for('site_chat_script', slug=business.slug) }}" defer></script>
+</body>
+</html>

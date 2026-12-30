@@ -92,3 +92,19 @@ account; no business details, no real money. Going live later needs the
 LLC's details, EIN and bank account. Keys go in `.env` locally and in
 Render's Environment, never in the repo: `STRIPE_SECRET_KEY`,
 `STRIPE_WEBHOOK_SECRET`.
+
+## Putting the chat on a client's website
+
+1. Portal → the business → Settings → Set up the website chat. Check the
+   website's address, turn it on, Save, and use "Try it on a blank page".
+2. Copy the line. On WordPress with the WPCode plugin: Code Snippets → Add
+   Snippet → Add Custom Snippet → HTML Snippet, paste, Location → Global →
+   Site Wide Footer, Save Snippet, switch it to Active (wpcode.com's guide,
+   read 2026-12-29). It needs someone who can add plugins to that site.
+3. Clear the site's cache if it has one, then look at a few pages, on a
+   phone too. No button: the browser's console says if the website isn't on
+   the list.
+4. To take it away, turn it off in the portal: gone within five minutes.
+
+Miller is still a prospect demo in `demo.py`, so its portal says "Unofficial
+demo … Not affiliated". Take that off once they say yes.

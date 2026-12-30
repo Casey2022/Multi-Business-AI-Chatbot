@@ -481,6 +481,11 @@ def _load_config(config_path, business_id=None):
                 # "notice_draft" is ignored here the same way).
                 import notice_form
                 notice_form.apply_live(config, value)
+            elif field == "website" and isinstance(value, dict):
+                # The chat on the client's own website (site_chat.py), from
+                # its own page. Live at once: it isn't something the
+                # assistant says.
+                config["website"] = value
             elif field == "holidays" and isinstance(value, list):
                 # The holidays the owner closes for (Calendar page). Live at
                 # once, like the page's blocks; the YAML's list is the default.

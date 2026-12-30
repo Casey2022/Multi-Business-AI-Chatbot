@@ -1054,6 +1054,9 @@ table[data-resizable] th { overflow-wrap: anywhere; }
 .chatembed .chatcard { border-radius: 0; border: 0; }
 .chatembed .chathead { display: none; }   /* the panel's own bar names the business */
 
+/* Under the box on a client's own website (/site/<slug>/chat). */
+.sitechat-note { margin: 0; padding: 0 var(--s3) var(--s3); font-size: var(--text-xs); color: var(--ink-soft); }
+
 /* ---------------------------------------------------------------------- *
  * The website mockup (/demo/site/<slug>): pictures of a prospect's own
  * pages, our bar across the top, the chat widget over them.

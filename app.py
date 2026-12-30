@@ -917,6 +917,47 @@ def chat_embed(slug):
     ), business)
 
 
+@app.route("/site/<slug>.js", methods=["GET"])
+def site_chat_script(slug):
+    """The script a client's website loads (site_chat.py). Switched off, a
+    demo or a slug nobody has: a script that does nothing, so their page
+    never shows an error of ours. Kept by browsers for five minutes, which
+    is how long the off switch can take."""
+    import site_chat
+    business = get_business_by_slug(slug)
+    config = _customer_config(business) if business else None
+    found = site_chat.active(business, config)
+    text = site_chat.OFF
+    if found:
+        text = site_chat.script(config["business"]["name"], found,
+                                links.public_url("site_chat_frame", slug=slug),
+                                request.host.split(":")[0].lower())
+    response = make_response(text)
+    response.mimetype = "text/javascript"
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return response
+
+
+@app.route("/site/<slug>/chat", methods=["GET"])
+def site_chat_frame(slug):
+    """The chat inside the button's panel on a client's website. Only the
+    websites they listed may frame it (admin/headers.allow_frames_from)."""
+    import site_chat
+    from admin.headers import allow_frames_from
+    business = get_business_by_slug(slug)
+    config = _customer_config(business) if business else None
+    found = site_chat.active(business, config)
+    if not found:
+        return "Not found", 404
+    allow_frames_from(site_chat.framed_by(found["hosts"], local=links.is_local(request.host)))
+    response = make_response(render_template(
+        "demo.html", business=business, embed=True, site=True, is_demo=False,
+        phone=config["business"].get("phone"),
+        greeting=f"Hi! I'm the {config['business']['name']} assistant. How can I help?"))
+    response.headers["X-Robots-Tag"] = NOINDEX
+    return response
+
+
 def _site_demo(slug):
     """(business, prospect, pictured pages) for a prospect demo, or a
     visitor's copy of one, whose website was pictured; else a 404."""

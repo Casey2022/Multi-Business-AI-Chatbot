@@ -263,6 +263,17 @@
     </div>
   </div>
 
+  {% if not business.is_demo %}
+  <div class="card" id="website">
+    <div class="card-title">Chat on your website</div>
+    <div class="guidance card-pad">
+      <p>{% if website %}On, for {{ website.hosts | join(', ') }}.{% else %}Off. A button on your
+        own website can open your assistant.{% endif %}</p>
+      <a class="btn mt-3" href="{{ url_for('admin.website_chat', business_id=business.id) }}">{{ 'Change the website chat' if website else 'Set up the website chat' }}</a>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="card" id="notice">
     <div class="card-title">Booking notice</div>
     <div class="guidance card-pad">
