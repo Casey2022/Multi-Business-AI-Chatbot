@@ -46,7 +46,7 @@ sys.path.insert(0, str(ROOT))
 os.environ.update(SECRET_KEY="b" * 64, COOKIE_SECURE="false",
                   ANTHROPIC_API_KEY="fake", VOYAGE_API_KEY="fake")
 os.environ.pop("ADMIN_EMAIL", None)
-for name in ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SMTP_HOST", "DATA_DIR"):
+for name in ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_TAX", "SMTP_HOST", "DATA_DIR"):
     os.environ.pop(name, None)
 
 import db
@@ -197,7 +197,7 @@ def test_terms():
           billing.free_period_end("2026-12-18", now) is not None)
     said = billing.describe_terms({"price_cents": 4900, "first_bill_on": "2027-06-15"}, now)
     check("said: price and the free period's end",
-          said == "$49.00 a month, free until the first bill on June 15, 2027.", said)
+          said == "$49.00 a month plus any sales tax, free until the first bill on June 15, 2027.", said)
     said = billing.describe_terms({"price_cents": 100, "first_bill_on": "2026-12-16"}, now)
     check("a date too close is said, not silently dropped",
           "billed at sign-up" in said and "too close" in said, said)
@@ -229,6 +229,24 @@ def test_checkout():
     check("the free period runs to the first-bill date",
           p["subscription_data"].get("trial_end") == billing.free_period_end(days_ahead(180)), p)
     check("the owner's email goes to Stripe for receipts", p.get("customer_email") == "owner@bob.test")
+    check("the price is plus tax, for software", line["price_data"].get("tax_behavior") == "exclusive"
+          and line["price_data"]["product_data"].get("tax_code") == "txcd_10103001", line)
+    check("no tax is collected until it's switched on", "automatic_tax" not in p
+          and "billing_address_collection" not in p, p)
+    os.environ["STRIPE_TAX"] = "on"
+    try:
+        p = billing.checkout_params(BOB, row, "u", "u", email="owner@bob.test")
+        check("switched on: Stripe adds it, from an address it asks for",
+              p.get("automatic_tax") == {"enabled": True}
+              and p.get("billing_address_collection") == "required"
+              and "customer_update" not in p, p)
+        p = billing.checkout_params(BOB, dict(row, stripe_customer="cus_old"), "u", "u")
+        check("…and keeps that address on a customer it knows",
+              p.get("customer_update") == {"address": "auto"}, p)
+        os.environ["STRIPE_TAX"] = "off"
+        check("\"off\" is off", not billing.collects_tax())
+    finally:
+        os.environ.pop("STRIPE_TAX")
     db.set_billing_terms(BOB["id"], 100, None, None, "op")
     p = billing.checkout_params(BOB, db.get_billing(BOB["id"]), "u", "u")
     check("no first-bill date: no free period", "trial_end" not in p["subscription_data"], p)
@@ -556,6 +574,7 @@ def test_changes():
           modify and modify[0][1][0] == "sub_p" and item.get("id") == "si_1"
           and item["price_data"]["unit_amount"] == 6900
           and item["price_data"]["product"] == "prod_1"
+          and item["price_data"].get("tax_behavior") == "exclusive"
           and params.get("proration_behavior") == "none", modify)
     check("…saved here, and said", db.get_billing(PIZZA["id"])["price_cents"] == 6900
           and any("next bill" in s for s in said), said)
@@ -623,7 +642,7 @@ def test_pages():
     r = owner.get(f"/admin/business/{BOB['id']}/billing")
     page = html.unescape(r.get_data(as_text=True))
     check("owner: their Billing page shows the plan and Set up billing",
-          r.status_code == 200 and "$1.00 a month, billed at sign-up." in page
+          r.status_code == 200 and "$1.00 a month plus any sales tax, billed at sign-up." in page
           and "Set up billing" in page, r.status_code)
     check("…not the operator's terms form or note", "Save terms" not in page and "pilot" not in page)
     check("…the nav links to it", f'/admin/business/{BOB["id"]}/billing"' in r.get_data(as_text=True))

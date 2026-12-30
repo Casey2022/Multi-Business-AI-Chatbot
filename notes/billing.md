@@ -67,17 +67,35 @@ Rules:
    billing → test card 4242 4242 4242 4242, any future date, any CVC. Back
    on the page, the status says Paying and the last payment $1.00.
 
-## Going live (after the LLC)
+## Sales tax
 
-Activate the Stripe account with the LLC's details, EIN and bank account;
+Prices are **plus tax** (decided 2026-12-29). Nothing is collected until
+`STRIPE_TAX=on` is set; then Stripe works it out from the billing address,
+which checkout asks for.
+
+New York taxes software used over the internet, by where the customer uses
+it, so a Rochester customer's plan is likely taxable. Collecting the tax, or
+making a taxable sale, needs a Certificate of Authority first: apply through
+New York Business Express at least 20 days ahead; penalties up to $10,000.
+A change of legal form needs a new certificate, so probably again after the
+LLC. Confirm with an accountant. (tax.ny.gov, read 2026-12-29)
+
+Then, in this order: in Stripe, Tax → finish the settings and add the New
+York registration; set `STRIPE_TAX=on`; sign up a test business and check
+the tax line. With no registration, Stripe adds $0 and says nothing. A plan
+signed up before the switch isn't taxed by it: turn on "Collect tax
+automatically" for that subscription in Stripe. Not tried in the sandbox yet.
+
+## Going live (not waiting for the LLC, decided 2026-12-29)
+
+After the certificate. Activate the Stripe account as a sole proprietor;
 switch the dashboard to live mode; repeat steps 2–4 with the live key and a
 live webhook endpoint. The Billing pages stop saying "Test mode". Then
 Miller's $1 is a real charge, refunded or kept as Casey decides.
 
-Before the first real charge, ask an accountant whether the monthly price
-is subject to sales tax where the customers are (New York taxes some
-software subscriptions). Nothing here adds tax yet; Stripe Tax or Managed
-Payments could.
+Sandbox customer ids don't exist in live mode: Bob's and Belmont have some
+from the tests, so don't sign Miller up in test mode, and clear those two
+before using them live.
 
 ## What isn't built yet
 

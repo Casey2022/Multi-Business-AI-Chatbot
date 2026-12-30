@@ -31,6 +31,7 @@ import db
 log = logging.getLogger("billing")
 
 CURRENCY = "usd"
+TAX_CODE = "txcd_10103001"      # Stripe's code for software as a service, business use
 MIN_PRICE_CENTS = 50          # Stripe's smallest charge in US dollars
 MAX_PRICE_CENTS = 1_000_000   # $10,000 a month: anything above is a typo
 # Stripe refuses a free period that ends less than 48 hours away; a few
@@ -72,6 +73,14 @@ def secret_key():
 
 def webhook_secret():
     return os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+
+
+def collects_tax():
+    """Whether Stripe works out and adds sales tax: STRIPE_TAX=on.
+
+    Off until the state has given us a Certificate of Authority: New York
+    doesn't allow collecting sales tax without one (notes/billing.md)."""
+    return os.environ.get("STRIPE_TAX", "").strip().lower() in ("on", "true", "1", "yes")
 
 
 def mode():
@@ -143,7 +152,7 @@ def describe_terms(row, now=None):
     """The terms in one sentence, as the owner and operator see them."""
     if not row or row.get("price_cents") is None:
         return "No price set yet."
-    price = f"{money(row['price_cents'])} a month"
+    price = f"{money(row['price_cents'])} a month plus any sales tax"
     first = row.get("first_bill_on")
     if first and free_period_end(first, now):
         return f"{price}, free until the first bill on {long_date(first)}."
@@ -222,6 +231,7 @@ def save_terms(business, terms, updated_by):
             "items": [{"id": item["id"], "price_data": {
                 "currency": CURRENCY, "product": product,
                 "unit_amount": terms["price_cents"],
+                "tax_behavior": "exclusive",
                 "recurring": {"interval": "month"}}}],
             "proration_behavior": "none",
         })
@@ -273,7 +283,11 @@ def checkout_params(business, row, success_url, cancel_url, email=None, now=None
                 "currency": CURRENCY,
                 "unit_amount": row["price_cents"],
                 "recurring": {"interval": "month"},
-                "product_data": {"name": f"Answerwick receptionist: {business['name']}"},
+                # Prices are plus tax (Casey, 2026-12-29). Said even while no
+                # tax is collected: Stripe never lets a price change this.
+                "tax_behavior": "exclusive",
+                "product_data": {"name": f"Answerwick receptionist: {business['name']}",
+                                 "tax_code": TAX_CODE},
             },
         }],
         "subscription_data": {"metadata": tag},
@@ -292,6 +306,13 @@ def checkout_params(business, row, success_url, cancel_url, email=None, now=None
         params["customer"] = row["stripe_customer"]
     elif email:
         params["customer_email"] = email
+    if collects_tax():
+        # The tax depends on where the customer is, so the address is asked
+        # for, and kept on a customer Stripe already knows.
+        params["automatic_tax"] = {"enabled": True}
+        params["billing_address_collection"] = "required"
+        if "customer" in params:
+            params["customer_update"] = {"address": "auto"}
     return params
 
 
