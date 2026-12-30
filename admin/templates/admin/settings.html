@@ -72,7 +72,7 @@
              {{ 'disabled' if not off }}>
       <span class="hint">Optional. Leave it empty to stay paused until you switch it back.</span>
     </div>
-    {% set told = config.booking.notify_email or [] %}
+    {% set told = (config.booking or {}).notify_email or [] %}
     <div class="field" id="booking-email">
       <label for="b-email">{{ fields['booking.notify_email'].label }}</label>
       <input type="text" id="b-email" name="booking.notify_email" inputmode="email"
@@ -296,7 +296,7 @@
 
     <div class="field">
       <label for="noun">{{ fields['booking.noun'].label }}</label>
-      <input type="text" id="noun" name="booking.noun" value="{{ config.booking.noun }}"
+      <input type="text" id="noun" name="booking.noun" value="{{ (config.booking or {}).noun or '' }}"
              class="w-short">
       <span class="hint">“appointment”, “order”, “reservation” — whatever your customers call it.</span>
     </div>
@@ -352,7 +352,7 @@
                 {% if row.services %}
                   only these
                 {% else %}
-                  every {{ config.booking.noun or 'booking' }} — tick services to narrow it
+                  every {{ (config.booking or {}).noun or 'booking' }} — tick services to narrow it
                 {% endif %}
               </span>
             </div>

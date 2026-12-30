@@ -48,7 +48,7 @@
       {# The way to see what a change did. An owner who edits a greeting
          wants to watch the bot say it. #}
       <a class="btn btn-primary" target="_blank" rel="noopener"
-         href="{{ url_for('chat_page', slug=business.slug) }}"{{ ui.tip(business.is_demo, 3, "See what changed",
+         href="{{ customer_chat_url(business) }}"{{ ui.tip(business.is_demo, 3, "See what changed",
          "Opens the customer chat in a new tab, so you can try each change the way a customer would.") }}>Chat as a customer</a>
 
       {% if business.is_demo %}

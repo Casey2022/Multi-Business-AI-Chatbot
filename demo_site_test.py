@@ -121,6 +121,21 @@ def main():
     check("a listed business lands on the chat page", "/chat/demo-bobs_plumbing-" in
           r.headers["Location"])
 
+    heading("Chat as a customer, in the portal")
+    def customer_link(who, slug):
+        row = db.get_business_by_slug(slug)
+        page = who.get(f"/admin/business/{row['id']}/settings").get_data(as_text=True)
+        found = re.search(r'href="([^"]+)"[^>]*>Chat as a customer</a>', page)
+        return found.group(1) if found else None
+    row = db.get_business_by_slug(copy)
+    for tab in ("settings", "appointments", "knowledge", "menu"):
+        r = client.get(f"/admin/business/{row['id']}/{tab}")
+        check(f"{tab} opens for a business that takes no bookings", r.status_code == 200, r.status_code)
+    check("a copy with a website mockup goes back to it, the same copy",
+          customer_link(client, copy) == f"/demo/site/{copy}", customer_link(client, copy))
+    check("any other business goes to the chat page",
+          customer_link(other, bob) == f"/chat/{bob}", customer_link(other, bob))
+
     heading("the mockup page")
     r = client.get(f"/demo/site/{copy}")
     page = r.get_data(as_text=True)

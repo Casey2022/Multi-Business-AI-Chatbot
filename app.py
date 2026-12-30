@@ -751,6 +751,20 @@ def prospect_of(business):
 
 app.add_template_global(prospect_of, "prospect_of")
 
+
+def customer_chat_url(business):
+    """Where to see the chat as a customer would: over pictures of their own
+    website for a prospect demo that has them (the same copy, so a change
+    just published shows), the chat page for everyone else."""
+    from demo import site_pictures
+    prospect = prospect_of(business)
+    if prospect and site_pictures(prospect["slug"]):
+        return url_for("demo_site", slug=business["slug"])
+    return url_for("chat_page", slug=business["slug"])
+
+
+app.add_template_global(customer_chat_url, "customer_chat_url")
+
 # Prospect demos are shared by link with one business, so search engines are
 # asked to leave them out: this header on every page of one, and a meta tag
 # in the page as well (some crawlers read only one of the two).
@@ -866,10 +880,7 @@ def demo_start():
                  minted["business"]["slug"], slug)
     # A prospect whose website was pictured (site_shots.py) sees our chat
     # on their own site first; everyone else lands in the chat page.
-    from demo import site_pictures
-    if site_pictures(slug):
-        return redirect(url_for("demo_site", slug=minted["business"]["slug"]))
-    return redirect(url_for("chat_page", slug=minted["business"]["slug"]))
+    return redirect(customer_chat_url(minted["business"]))
 
 
 @app.route("/chat/<slug>", methods=["GET"])
