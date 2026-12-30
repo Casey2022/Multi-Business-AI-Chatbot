@@ -271,6 +271,8 @@ def _check_booking(booking, say):
         say("broken", "booking.not_a_booking",
             "not_a_booking: should be a list of sentences, each a kind of message that "
             "is never a booking.")
+    if not isinstance(booking.get("ask_phone", False), bool):
+        say("broken", "booking.ask_phone", "ask_phone: should be true or false.")
     for i, question in enumerate(booking.get("extra_questions") or []):
         if not (isinstance(question, dict) and _text(question.get("key"))
                 and _text(question.get("prompt"))):

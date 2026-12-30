@@ -291,7 +291,11 @@ def clone_template(template_slug, now=None):
     # Config: copy the overrides, not the YAML. The YAML is reached through
     # the shared config_path, so the clone inherits any later fix to it; the
     # overrides are what makes the template look the way an owner left it.
+    # Not who the business emails about bookings: those are its staff's own
+    # addresses, and this copy's Settings page is open to any visitor.
     for field, value in get_config_overrides(template["id"]).items():
+        if field == "booking.notify_email":
+            continue
         set_config_override(business_id, field, value, updated_by="demo")
 
     # Documents: copied as rows so the visitor sees a populated knowledge base

@@ -397,6 +397,9 @@ def init_db():
     # before it existed show "—". Personal data with the same lifetime as the
     # phone number beside it: kept while the appointment is.
     _add_column_if_missing(conn, "appointments", "customer_name", "TEXT")
+    # Whether the business was emailed about it (booking_email.py): sent,
+    # sending or failed; NULL when nobody is listed to be told.
+    _add_column_if_missing(conn, "appointments", "owner_email", "TEXT")
 
     # Demo tenancy. A visitor to the public demo gets their own throwaway
     # business, cloned from a template, so they can edit settings and watch
@@ -674,14 +677,14 @@ def save_appointment(phone, service, when, business_id, details=None,
                      external_event_id=None, external_calendar=None,
                      sync_status="none", address_check=None,
                      customer_name=None):
-    """Write a completed booking.
+    """Write a completed booking. Returns its id.
 
     The external_* fields record where this booking was mirrored, so it can
     be updated or removed there later (e.g. on cancellation).
     """
     import json as _json
     conn = get_connection()
-    conn.execute(
+    cursor = conn.execute(
         """
         INSERT INTO appointments
             (business_id, phone, service, datetime, status, details,
@@ -694,6 +697,16 @@ def save_appointment(phone, service, when, business_id, details=None,
          _json.dumps(address_check) if address_check else None,
          customer_name or None)
     )
+    conn.commit()
+    conn.close()
+    return cursor.lastrowid
+
+
+def set_owner_email(appointment_id, status):
+    """Whether the business was emailed about this booking."""
+    conn = get_connection()
+    conn.execute("UPDATE appointments SET owner_email = ? WHERE id = ?",
+                 (status, appointment_id))
     conn.commit()
     conn.close()
 

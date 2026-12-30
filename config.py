@@ -80,6 +80,9 @@ EDITABLE_FIELDS = {
     "booking.resume_on": {"label": "Turn bookings back on automatically on",
                           "type": "date"},
 
+    # Who hears about a new booking (booking_email.py). Empty: nobody.
+    "booking.notify_email": {"label": "Email new bookings to", "type": "emails"},
+
     # Whether the business has a Menu page at all. Off for a business that
     # quotes per job (a plumber, a contractor). The Settings page won't let
     # it go off while the menu still has items, so prices never vanish by

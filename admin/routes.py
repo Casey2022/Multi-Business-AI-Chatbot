@@ -377,6 +377,16 @@ def settings(business_id):
                     had_error = True
                     continue
                 value = raw
+            elif spec["type"] == "emails":
+                import booking_email
+                value, error = booking_email.parse(raw)
+                if error:
+                    flash(f"{spec['label']}: {error}.", "error")
+                    had_error = True
+                    continue
+                if not value and not get_nested(base, field):
+                    clear_config_override(business_id, field)
+                    continue
             elif spec["type"] == "long_text":
                 import booking_control
                 value = " ".join(raw.split())

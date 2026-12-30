@@ -148,6 +148,8 @@ The live model isn't pinned, so model-facing changes get `--repeat=3`.
 - `billing.py`: what each business pays, through Stripe (price and first
   bill set by the operator, Stripe checkout and portal, a signed webhook at
   `/stripe/webhook`); `admin/billing_routes.py`. `notes/billing.md`.
+- `booking_email.py`: emails the business each new booking
+  (`booking.notify_email` on Settings; never from a demo or an eval).
 - `paths.py`: where the database and search index live (`DATA_DIR`, a
   Render disk); `notes/go_live.md`.
 - `analytics.py`: Cloudflare Web Analytics on the demo sandbox only, when

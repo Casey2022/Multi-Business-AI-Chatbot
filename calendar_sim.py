@@ -30,8 +30,17 @@ def is_enabled(config):
     """Enabled whenever the business config asks for this provider.
 
     No calendar_id needed — there's no external calendar to point at.
+
+    A business that has never set opening hours has no diary to check
+    against: its bookings are requests someone calls about. Every demo copy
+    is put on this backend, so until 2026-12-29 a visitor to Miller's demo
+    was told "We're closed then — our hours are ." at any time they asked for
+    (journey_eval). Hours set, with every day unticked, still mean closed.
     """
-    return bool((config.get("calendar") or {}).get("enabled", True))
+    calendar = config.get("calendar") or {}
+    if (calendar.get("scheduling") or {}).get("business_hours") is None:
+        return False
+    return bool(calendar.get("enabled", True))
 
 
 def _busy_periods(config, window_start, window_end):

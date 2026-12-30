@@ -72,6 +72,19 @@
              {{ 'disabled' if not off }}>
       <span class="hint">Optional. Leave it empty to stay paused until you switch it back.</span>
     </div>
+    {% set told = config.booking.notify_email or [] %}
+    <div class="field" id="booking-email">
+      <label for="b-email">{{ fields['booking.notify_email'].label }}</label>
+      <input type="text" id="b-email" name="booking.notify_email" inputmode="email"
+             autocomplete="off" value="{{ told if told is string else told | join(', ') }}">
+      <span class="hint">
+        {% if business.is_demo %}This is a demo, so no email is sent. For a real business, each
+          address here gets every new booking as it comes in.
+        {% elif told %}Each address gets every new booking as it comes in, with the customer's
+          name, number and answers. Up to five, separated by commas.
+        {% else %}Nobody is emailed yet: new bookings only appear under Appointments. Add up to
+          five addresses, separated by commas.{% endif %}</span>
+    </div>
   </div>
 
   <div class="card">

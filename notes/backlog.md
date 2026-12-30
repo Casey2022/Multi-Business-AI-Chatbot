@@ -146,5 +146,11 @@ Wi-Fi) and the 50-demo ceiling are fine as they are.
 - **Real Twilio texting:** `notify.py`'s SMS branch becomes a real sender
   (needs texting consent at booking); a phone number recognises returning
   customers ("Booking under Casey again?").
+- **A call-back number for every business:** only Miller asks for one
+  (`booking.ask_phone`, 2026-12-29). The others have a name and a web id for
+  a web booking, so the owner can't ring about it.
+- **A booking email lost to a restart:** it's sent in the background, so a
+  deploy in that moment leaves it "Not confirmed as sent" on the
+  appointment, and nothing tries again.
 - **Customer self-service cancellation:** blocked on how a web customer
   proves who they are.

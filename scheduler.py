@@ -12,6 +12,7 @@
 # Config and business_id are passed explicitly per-request so the same
 # module can serve any business simultaneously.
 
+import booking_email
 import calendar_sync
 from logging_setup import scrub
 from config import (substitute, question_labels, question_prompts,
@@ -30,7 +31,7 @@ log_cal = logging.getLogger("calendar")
 # Bookkeeping the booking flow keeps in `pending` that is not a customer
 # answer. Prefixed so it can never collide with a slot key an owner invents.
 INTERNAL_PENDING_KEYS = ("_checks", "_address_confirm", "_address_attempts",
-                         "_offered", "_reasked", "_asked")
+                         "_offered", "_reasked", "_asked", "_phone_attempts")
 
 # How many times we'll ask a customer to clarify an address before giving up
 # and booking it as typed. Two is a compromise: enough to recover a typo or a
@@ -47,6 +48,44 @@ ADDRESS_SLOT_KEY = "service_address"
 # db.save_appointment). Added 2026-09-26: until then an appointment had a
 # phone number (a random web id on the demo) and no name at all.
 NAME_SLOT_KEY = "customer_name"
+
+# The number to call back, for a business that confirms by phone
+# (`booking.ask_phone: true`). A web chat has no caller ID: until 2026-12-29
+# Miller's families were told "a funeral director will call" and never asked
+# for a number.
+PHONE_SLOT_KEY = "phone_number"
+PHONE_MAX_ATTEMPTS = 2
+_US_NUMBER = re.compile(
+    r"(?:\+?1[\s.\-]*)?\(?(\d{3})\)?[\s.\-]*(\d{3})[\s.\-]*(\d{4})(?!\d)")
+_CALLER_ID = re.compile(r"\+\d{10,15}")
+
+
+def clean_phone(value):
+    """The number in a reply, written one way, or None without a whole one.
+    Anything said with it ("after 5", "ext 12") is kept."""
+    text = " ".join(str(value or "").split())[:100]
+    if len(re.sub(r"\D", "", text)) < 10:
+        return None
+    return _US_NUMBER.sub(r"(\1) \2-\3", text, count=1)
+
+
+def _tidy_phone(pending):
+    """Normalise the phone number in place. True when what's there isn't a
+    whole number and has been dropped, to be asked for again; after
+    PHONE_MAX_ATTEMPTS it's kept as typed rather than argued about."""
+    if not pending.get(PHONE_SLOT_KEY):
+        return False
+    number = clean_phone(pending[PHONE_SLOT_KEY])
+    if number:
+        pending[PHONE_SLOT_KEY] = number
+        return False
+    attempts = pending.get("_phone_attempts", 0) + 1
+    pending["_phone_attempts"] = attempts
+    if attempts > PHONE_MAX_ATTEMPTS:
+        return False
+    pending.pop(PHONE_SLOT_KEY)
+    return True
+
 
 _NAME_GREETING = re.compile(r"^(?:hi|hello|hey)\b[\s,!.]*", re.I)
 _NAME_LEAD_IN = re.compile(
@@ -196,6 +235,20 @@ def get_slot_definitions(config):
         "type": "name",
     })
 
+    # The number to call back, right after the name. An owner's own phone
+    # question keeps its wording, asked once.
+    own = next((q for q in extras if q["key"] == PHONE_SLOT_KEY), None)
+    if BOOKING.get("ask_phone"):
+        extras = [q for q in extras if q["key"] != PHONE_SLOT_KEY]
+        slots.insert(2, {
+            "key": PHONE_SLOT_KEY,
+            "prompt": ((own or {}).get("prompt")
+                       or "What's the best phone number to reach you at?"),
+            "description": ("the phone number to call the customer back on, with "
+                            "anything they say about it (\"after 5\", \"ext 12\")"),
+            "type": "phone",
+        })
+
     for q in extras:
         slots.append({
             "key": q["key"],
@@ -230,6 +283,15 @@ def end_booking(phone, business_id):
     to something more important than the booking (an urgent rule,
     conversation.py)."""
     set_state(phone, business_id, "idle", pending={})
+
+def _appointment_link(appointment_id):
+    """The appointment's page in the portal, or None outside a request."""
+    from flask import has_request_context
+    if not has_request_context():
+        return None
+    import links
+    return links.public_url("admin.appointment_detail", appointment_id=appointment_id)
+
 
 def _finalize_booking(phone, business_id, pending, config):
     """Save the booking and return the confirmation.
@@ -292,11 +354,13 @@ def _finalize_booking(phone, business_id, pending, config):
                     f"Please give us a call at {phone_number} and we'll "
                     f"get you scheduled.")
 
-    save_appointment(phone, service, parsed, business_id, details=extras,
-                     external_event_id=event_id, external_calendar=calendar_id,
-                     sync_status=sync_status,
-                     address_check=checks or None,
-                     customer_name=customer_name)
+    appointment_id = save_appointment(
+        phone, service, parsed, business_id, details=extras,
+        external_event_id=event_id, external_calendar=calendar_id,
+        sync_status=sync_status, address_check=checks or None,
+        customer_name=customer_name)
+    booking_email.booked(appointment_id, business_id, config,
+                         link=_appointment_link(appointment_id))
 
     noun = BOOKING.get("noun", "appointment")
     # The name itself stays out of the log, like the other answers; that one
@@ -1310,7 +1374,7 @@ def _check_datetime_now(phone, business_id, pending, extracted, config):
     slot — collecting details for a slot that can't happen wastes the
     customer's time and reads as illogical.
     """
-    if "datetime" not in extracted or not calendar_sync.is_enabled(config):
+    if "datetime" not in extracted:
         return None
 
     candidate = parse_datetime(pending["datetime"], config)
@@ -1338,6 +1402,8 @@ def _check_datetime_now(phone, business_id, pending, extracted, config):
             config
         )
 
+    if not calendar_sync.is_enabled(config):
+        return None
     try:
         service = pending.get("service")
         details = _order_details(pending)
@@ -1408,6 +1474,9 @@ def _handle_booking_inner(phone, message, config, business_id, prefilled=None,
     """
     BOOKING = config.get("booking", {})
     slots   = get_slot_definitions(config)
+    if _CALLER_ID.fullmatch(str(phone)):
+        # They're texting: we already have their number.
+        slots = [s for s in slots if s.get("type") != "phone"]
 
     current = get_state(phone, business_id)
     state   = current["state"]
@@ -1463,6 +1532,7 @@ def _handle_booking_inner(phone, message, config, business_id, prefilled=None,
         # would be lost with the rest (_order_details).
         pending["_asked"] = message.strip()[:300]
         _tidy_name(pending)
+        _tidy_phone(pending)
 
         early = _check_datetime_now(phone, business_id, pending,
                                     prefilled or {}, config)
@@ -1603,6 +1673,11 @@ def _handle_booking_inner(phone, message, config, business_id, prefilled=None,
         asked = missing
         pending.update(extracted)
         _tidy_name(pending)
+        if _tidy_phone(pending):
+            _save_state(phone, business_id, "collecting", pending=pending)
+            return ("Sorry, I need the whole number, with the area code, so we can call you."
+                    if pending["_phone_attempts"] == 1 else
+                    "That still looks short. What number can we reach you on, all ten digits?")
         if pending.get("service"):
             pending["service"] = _snap_to_catalogue(pending["service"], config)
         early = _check_datetime_now(phone, business_id, pending, extracted, config)
@@ -1669,6 +1744,7 @@ def _handle_booking_inner(phone, message, config, business_id, prefilled=None,
 
             pending.update(extracted)
             _tidy_name(pending)
+            _tidy_phone(pending)
             pending.pop("datetime_parsed", None)   # force a re-parse
             _save_state(phone, business_id, "collecting", pending=pending)
             return _ask_next_or_finalize(phone, business_id, pending, config, slots)

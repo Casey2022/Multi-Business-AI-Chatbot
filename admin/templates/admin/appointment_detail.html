@@ -48,6 +48,16 @@
         {% endif %}
       </td>
     </tr>
+    {% if appt.owner_email %}
+    <tr>
+      <th>Emailed to you</th>
+      <td>
+        {% if appt.owner_email == 'sent' %}<span class="chip chip-booked">Sent</span>
+        {% elif appt.owner_email == 'failed' %}<span class="chip chip-pending">Didn't go out to everyone</span>
+        {% else %}<span class="cell-sub">Not confirmed as sent</span>{% endif %}
+      </td>
+    </tr>
+    {% endif %}
     {% if appt.calendar_changed %}
     <tr>
       <th>Changed on the calendar</th>

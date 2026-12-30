@@ -1384,6 +1384,22 @@ JOURNEYS = [
         ],
     },
     {
+        "name": "a consultation takes a number to call back (Miller)",
+        "slug": "miller_funeral",
+        "clock": (2026, 11, 4, 10, 0),
+        "why": "A funeral director calls to confirm, and a web chat has no "
+               "caller ID: until 2026-12-29 nothing asked for a number.",
+        "turns": [
+            {"say": "I'd like to set up a free pre-planning consultation", "state": "collecting"},
+            {"say": "Pat Jordan", "state": "collecting", "must": [r"phone number"]},
+            {"say": "585-555", "state": "collecting", "must": [r"area code"]},
+            {"say": "sorry, 585 555 0142", "state": "collecting", "must": [r"day and time"]},
+            {"say": "next Tuesday at 10am, in Victor", "state": "collecting"},
+            {"say": "for myself", "state": "confirming", "must": [r"\(585\) 555-0142"]},
+            {"say": "yes", "state": "idle", "must": [r"will call"]},
+        ],
+    },
+    {
         "name": "a package price says what isn't in it (Miller)",
         "slug": "miller_funeral",
         "clock": (2026, 11, 4, 10, 0),

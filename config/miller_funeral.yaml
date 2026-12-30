@@ -205,6 +205,8 @@ rules:
 booking:
   noun: "consultation"
   noun_plural: "consultations"
+  # A funeral director calls to confirm, so the flow asks for a number.
+  ask_phone: true
   greeting: "I'd be glad to set up a pre-planning consultation. There's no charge for it."
   service_confirmation: "Thank you. A pre-planning consultation."
   ask_datetime: "What day and time would suit you? (e.g. 'Tuesday at 10am' or 'next Thursday afternoon')"
